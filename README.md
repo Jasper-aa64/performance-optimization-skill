@@ -17,25 +17,31 @@ The skill tells the agent which step it is in and what to read next.
 
 1. **Scope.** Diagnose, optimize, or evaluate an existing patch. Read-only
    discovery comes first. Before any build, benchmark or profiling run, write an
-   experiment contract: metric and units, workload, correctness checks, host,
-   budget and stop conditions.
+   experiment contract: metric and units, workload and how it differs from
+   production, build configuration matching production (never an unoptimized
+   default), host state, correctness checks, guard metrics such as memory and
+   startup time, budget and stop conditions.
 2. **Find the time.** Route by what is in hand (nothing measured yet,
    `perf stat`, `perf report`, contention, scaling) to the matching section of
    the perf special on the author's blog. Probe hardware counters first; on a VM
-   without a PMU, sample with `cpu-clock` and read annotate.
+   without a PMU, sample with `cpu-clock` and read annotate. Measure the
+   hotspot's share of the end-to-end metric: that share bounds the gain.
 3. **Recognize the bottleneck.** Look the signal up in the bottleneck lookup,
    one line per card, then read only the matching card: signal, cause, fix,
    verification, and links to the mechanism. Never fix from memory.
 4. **Patch and accept.** One reviewable hypothesis per candidate; correctness
-   before performance. Screening only picks candidates; a pre-agreed, fresh
-   confirmation decides. A card's verification items are self-checks, not
-   acceptance.
+   before performance, with sanitizer builds when threads or raw memory are
+   touched. Screening only picks candidates; a pre-agreed, fresh confirmation
+   decides, and it reads the guard metrics too. A card's verification items are
+   self-checks, not acceptance.
 5. **Stop and converge.** A correctness failure, a failed screen or an
    unconfirmed result ends that candidate. A run stops on the agreed budget,
    invalid evidence, a scope violation or a stop rule written in advance. A
    continuous line lands each confirmed candidate, measures the next against it
    and keeps its ledger on disk until its stop rule fires. At the end, draw the
-   final chart with landed, confirmed optimizations only.
+   final chart with landed, confirmed optimizations only. Before pushing:
+   the full suite on a clean export of the exact commit, a re-check on the real
+   workload, and a benchmark and regression tests left behind.
 
 ## How it loads
 
@@ -117,11 +123,11 @@ Codex 里用 `$performance-optimization` 调用；Claude Code 或其他能读文
 
 skill 告诉 agent 现在在哪一步、下一步读什么。
 
-1. **定范围。** 是诊断、优化，还是评测已有的补丁。先只读摸底；编译、跑基准、采 profile 之前，先写实验契约：指标和单位、负载、正确性检查、机器、预算、停止条件。
-2. **找时间花在哪。** 按手上有什么（还没测、有 `perf stat`、有 `perf report`、线程抢、多核扩展不上去）路由到博客 perf 专题对应的小节。先探测硬件计数器；没有 PMU 的虚拟机上，用 `cpu-clock` 采样加 annotate。
+1. **定范围。** 是诊断、优化，还是评测已有的补丁。先只读摸底；编译、跑基准、采 profile 之前，先写实验契约：指标和单位、负载及其和生产的差别、构建配置（对齐生产，不用未优化的默认构建）、机器状态、正确性检查、护栏指标（如内存、启动时间）、预算、停止条件。
+2. **找时间花在哪。** 按手上有什么（还没测、有 `perf stat`、有 `perf report`、线程抢、多核扩展不上去）路由到博客 perf 专题对应的小节。先探测硬件计数器；没有 PMU 的虚拟机上，用 `cpu-clock` 采样加 annotate。再量热点在端到端指标里的占比，这个占比就是收益上限。
 3. **认瓶颈。** 拿信号去瓶颈查找表里对（一张卡片一行），只读对上的那张卡片：信号、原因、修法、验证、讲原理的链接。不凭记忆改。
-4. **改和收。** 一个候选一个可审的假设；先正确性，后性能。筛选只负责挑候选，结论只看事先约定、用全新数据的确认。卡片里的"验证"只算自查，不算验收。
-5. **停和收敛。** 正确性失败、没过筛、没确认，只结束这一个候选；预算用完、证据无效、越界，或者事先写下的停线规则到了，才停下这次运行。连续优化线确认一个就落地一个，下一个跟落地版比，台账写在盘上，直到停线规则触发。最后画收敛图：只画已落地、已确认的优化。
+4. **改和收。** 一个候选一个可审的假设；先正确性，后性能，动了线程共享或裸内存的还要过 sanitizer 构建。筛选只负责挑候选，结论只看事先约定、用全新数据的确认，确认时护栏指标一起看。卡片里的"验证"只算自查，不算验收。
+5. **停和收敛。** 正确性失败、没过筛、没确认，只结束这一个候选；预算用完、证据无效、越界，或者事先写下的停线规则到了，才停下这次运行。连续优化线确认一个就落地一个，下一个跟落地版比，台账写在盘上，直到停线规则触发。最后画收敛图：只画已落地、已确认的优化。推送前：在要推的提交的干净导出上跑全套测试，在真实负载上复核，留下基准和回归测试。
 
 ### 怎么分层加载
 

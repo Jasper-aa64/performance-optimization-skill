@@ -70,6 +70,7 @@ reference is `content/ref/bottlenecks.md`.
 | A long fix such as SIMD widening | the card's `source:` file, plus its `-impl.md` sibling if any, in intel/intel-performance-skills at commit 3e33aec |
 | Why a bottleneck costs time | the posts the card links to |
 | Patch builds and passes correctness | this skill's sections on the experiment contract, screening and confirmation, and interpretation, plus [the evidence checklist](references/evidence.md) |
+| A confirmed candidate is about to be pushed or merged | *Before landing, and after* below |
 | Opening or resuming a continuous line | *Run a continuous line* below, then [the continuous-line rules](references/continuous-line.md) for the authorization, ledger and resuming |
 | The line has converged, or a continuous line's stop rule fired | [the convergence chart rules](references/convergence.md); render with `scripts/render_convergence_chart.py` |
 
@@ -107,8 +108,10 @@ level with no systematic arm difference; make the state reset reproducible;
 make the correctness criterion catch known errors of the kinds the allowed
 changes risk - a lost or duplicated update, a reordered floating-point
 accumulation - and check that it covers every output the contract names; and
-keep the raw records complete with correct units. A property the criterion
-cannot see is recorded as a gap and checked by reading each landed patch. A
+keep the raw records complete with correct units; and read each arm's actual
+build configuration from the build system's own record (its cache, the compile
+commands, switches recorded in the binary), not from documentation, and check
+it matches the contract. A property the criterion cannot see is recorded as a gap and checked by reading each landed patch. A
 failed acceptance is handled as "measurement itself unreliable".
 
 Each project's adapter carries its own commands, thresholds and verdict labels.
@@ -129,6 +132,29 @@ correctness checks, evaluator version/policy source, execution host, result path
 candidate/run/time limits and stop conditions. Include warmup, reference runs,
 replication, failures and retries in the budget; distinguish pairs from arm runs.
 Use an agreed budget, not a copied historical 30-minute or 0.5% default.
+
+Also record, before the first run:
+
+- Build configuration: compiler and version, optimization level and every
+  flag, build type, LTO/PGO, sanitizers. It matches the build that runs in
+  production, or a target the user names. When nobody knows how production is
+  built, ask or record the gap; never take the repository's default as the
+  answer. A debug, unoptimized or sanitizer build measures nothing: its runs
+  count for correctness only.
+- Workload distance: how the fixture differs from the production workload -
+  data shape and mix, rates and bursts, concurrency, cache and page state,
+  connection and failure behavior. A synthetic fixture is fine for screening;
+  the differences decide what the real-workload check before landing must
+  cover.
+- Host state: CPU model, frequency policy and turbo, pinning and isolated
+  cores, other load and how it is kept out (a lock, a quiet window), huge
+  pages, NUMA placement, warmup. Record what was observed, not what was
+  intended. A setting changed for the run is restored afterwards, and both
+  values are written down.
+- Guard metrics: what must not get worse while the target metric improves -
+  resident and peak memory, startup or ready time, CPU used by other threads
+  and processes, throughput, the other tail of the distribution - each with a
+  tolerance. A guard without a tolerance is reported, not judged.
 
 Missing metric targets need not block read-only diagnosis. They do block claims
 that an unspecified target was met. Missing executables, occupied locks or broken
@@ -155,10 +181,20 @@ it shows computation; without counters, separate the two with
 [the two floors](references/floors.md). Static analysis can suggest a patch; it
 cannot establish a runtime speedup.
 
+Before patching a hotspot, measure its share of the end-to-end metric the user
+cares about and write down the most a patch could save: removing the hotspot
+entirely saves that share and no more. A part that is small in the whole is
+worth work only when the user wants that part itself; say which case holds.
+Measure the share again after each landing, since shares move.
+
 Keep one reviewable hypothesis per candidate where practical. Do not change the
 workload, correctness oracle, metric boundary or gate to make a patch succeed.
 Explicitly account for moving work outside the timed window and rare costly paths.
-Build and correctness precede performance conclusions. Record actual arm identity
+Build and correctness precede performance conclusions. A candidate that touches
+data shared between threads, memory ordering, object lifetimes, raw buffers or
+alignment also passes the project's address/undefined and thread sanitizer
+builds, or their equivalents, on the same tests; record which ran, and any
+report that was already there before the change. Record actual arm identity
 from the execution plan, never infer it from which run is faster. Preserve raw
 samples, artifacts, deviations and invalid attempts. Do not discard inconvenient
 samples or add attempts after seeing results unless that rule was authorized ahead
@@ -172,6 +208,10 @@ screened. Selected candidates are concluded from pre-agreed, FRESH confirmation
 measurements. Screening data is never merged into confirmation, and the report
 uses the confirmation result - not the best screening number, which is
 naturally inflated by selection.
+
+Confirmation also reads the contract's guard metrics on the same runs. A guard
+beyond its tolerance ends the candidate, or goes to the user as a stated
+tradeoff; it is never left out of the report.
 
 Every patch identity stands alone: a patch changed after seeing results is a
 new candidate without inherited evidence, and merging two candidates is a new
@@ -261,6 +301,28 @@ from its floors and on which design those floors were measured, and which
 directions are still open - never that nothing is left. Only landed, confirmed
 optimizations become points; every other candidate goes in the table under the
 chart.
+
+## Before landing, and after
+
+Before asking to push or merge:
+
+1. Run the full correctness suite, sanitizer builds included, on a clean
+   export of exactly the commit to be pushed, built with the contract's build
+   configuration.
+2. Re-check on the real or most representative workload the contract names:
+   at least that outputs match the base version, and the target and guard
+   metrics where that workload allows timing. Cover the differences listed
+   under workload distance. If no such workload is reachable, say the result
+   rests on the fixture alone.
+3. Leave the means to catch a later regression: the benchmark entry with its
+   workload and build configuration, and a test for each behavior a candidate
+   could break, shown to fail on a deliberately broken version. Put them in
+   the target repository when the allowed changes include it; otherwise hand
+   them over as files.
+
+A change to the build configuration, the host setup or code outside the
+allowed scope is never mixed into a code candidate. It is proposed separately,
+with its own measurement.
 
 ## Hand off in plain language
 

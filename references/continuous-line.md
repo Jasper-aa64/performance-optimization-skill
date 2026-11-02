@@ -11,7 +11,8 @@ Written into the ledger verbatim before the first run, never rewritten:
 - total budget in the project's unit, the candidate cap, and the part reserved
   for the final re-measure;
 - allowed changes, and what stays frozen: data layout, threads and cores,
-  workload parameters, compiler flags, the timing boundary;
+  workload parameters, the build configuration and host state recorded in the
+  contract, the timing boundary;
 - the screening rule and the confirmation rule (sample size, statistic, decision
   threshold), the same for every candidate of the line;
 - the stop rule: budget spent, N consecutive candidates without a landing, or
