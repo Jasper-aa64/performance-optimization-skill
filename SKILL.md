@@ -74,6 +74,7 @@ reference is `content/ref/bottlenecks.md`.
 | Why a bottleneck costs time | the posts the card links to |
 | Patch builds and passes correctness | this skill's sections on the experiment contract, screening and confirmation, and interpretation, plus [the evidence checklist](references/evidence.md) |
 | A confirmed candidate is about to be pushed or merged | *Before landing, and after* below |
+| Writing the screening or confirmation rule, or a small effect that won every round but failed | [the decision rule](references/decision-rule.md) |
 | Opening or resuming a continuous line | *Run a continuous line* below, then [the continuous-line rules](references/continuous-line.md) for the authorization, ledger and resuming |
 | The line has converged, or a continuous line's stop rule fired | [the convergence chart rules](references/convergence.md); render with `scripts/render_convergence_chart.py` |
 
@@ -211,6 +212,11 @@ screened. Selected candidates are concluded from pre-agreed, FRESH confirmation
 measurements. Screening data is never merged into confirmation, and the report
 uses the confirmation result - not the best screening number, which is
 naturally inflated by selection.
+
+When writing either rule, read [the decision rule](references/decision-rule.md):
+judge on the confidence interval of the paired differences plus a minimum
+effect, not on the largest A/A difference, and compare the contents of every
+output, not their count.
 
 Confirmation also reads the contract's guard metrics on the same runs. A guard
 beyond its tolerance ends the candidate, or goes to the user as a stated

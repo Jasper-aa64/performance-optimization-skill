@@ -110,7 +110,7 @@ smaller than the noise, the count answers whether work was really removed, and
     expected saving = instructions saved / (effective IPC x real frequency)
 
 says whether the timing result is the size it should be. This screens and
-explains candidates; it does not land them. Landing still needs the contract's
+explains candidates that remove work; it does not land them. Landing still needs the contract's
 timing confirmation, because fewer instructions can be slower.
 
 ## Timing on a VM
@@ -120,9 +120,11 @@ timing confirmation, because fewer instructions can be slower.
   `perf record -e sched:sched_switch -C <core>` that only the hot thread and
   idle run there.
 - Interleave the arms and repeat the A/A check after each landing: the noise
-  shrinks as the code gets faster, and the old threshold no longer applies.
-- The very far tail includes the hypervisor taking the core away. Report it,
-  and do not attribute it to the code without evidence.
+  shrinks as the code gets faster. Use it to check the entry and to choose the
+  number of rounds, not as the landing threshold
+  ([the decision rule](decision-rule.md)).
+- The far tail includes timer interrupts and the hypervisor taking the core
+  away. Run an empty loop on the same core to see how much of it is the host.
 - Kernel-heavy costs can be larger on a VM or an old kernel than on the
   production host. State the environment next to any gain from removing system
   calls.
@@ -153,4 +155,5 @@ no counters (nominal 2.0 GHz, measured 2.68 GHz):
 - A later candidate measured 128 ns faster against a noise threshold of 140 ns,
   so it did not land. Counting showed 664 fewer instructions per tick (12%),
   while the same build counted twice differed by 0.04%. The expected saving was
-  about 112 ns: the effect was real and the timing setup could not resolve it.
+  about 112 ns: the effect was real and the rule was wrong. Judged on the
+  interval of 32 fresh pairs it landed, at 133 +/- 18 ns.

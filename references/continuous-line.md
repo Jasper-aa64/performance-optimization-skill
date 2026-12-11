@@ -14,7 +14,8 @@ Written into the ledger verbatim before the first run, never rewritten:
   workload parameters, the build configuration and host state recorded in the
   contract, the timing boundary;
 - the screening rule and the confirmation rule (sample size, statistic, decision
-  threshold), the same for every candidate of the line;
+  threshold), the same for every candidate of the line, written per
+  [the decision rule](decision-rule.md);
 - the stop rule: budget spent, N consecutive candidates without a landing, or
   the landed version within an agreed distance of the larger floor
   ([two floors](floors.md)), whichever comes first. The floor condition is

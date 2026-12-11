@@ -65,6 +65,7 @@ agents/openai.yaml                    Codex display metadata
 references/evidence.md                what evidence to gather, how to record a candidate, how to read uncertainty
 references/convergence.md             rules for the final convergence chart
 references/continuous-line.md         authorization, ledger and resuming for a continuous line
+references/decision-rule.md           how to decide small effects: intervals, minimum effect, output contents
 references/floors.md                  two floors: computation vs waiting for data, without counters
 references/virtual-machine.md         no hardware counters: combining cpu-clock samples, callgrind and strace
 scripts/render_convergence_chart.py   dependency-free SVG renderer for that chart, with tests
@@ -149,6 +150,7 @@ agents/openai.yaml                    Codex 里显示的名字和默认提示
 references/evidence.md                要收集哪些证据、候选怎么登记、不确定性怎么读
 references/convergence.md             最终收敛图的规矩
 references/continuous-line.md         连续优化线的开场授权、台账、续跑
+references/decision-rule.md           小改动怎么判：置信区间、最小收益、逐项比对输出内容
 references/floors.md                  两个地板：不靠计数器，分清在算还是在等数据
 references/virtual-machine.md         开发机是虚拟机、没有硬件计数器时，怎么结合 cpu-clock 采样、callgrind 和 strace
 scripts/render_convergence_chart.py   不依赖第三方库的收敛图出图脚本，带测试
