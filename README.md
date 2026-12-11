@@ -66,6 +66,7 @@ references/evidence.md                what evidence to gather, how to record a c
 references/convergence.md             rules for the final convergence chart
 references/continuous-line.md         authorization, ledger and resuming for a continuous line
 references/floors.md                  two floors: computation vs waiting for data, without counters
+references/virtual-machine.md         no hardware counters: combining cpu-clock samples, callgrind and strace
 scripts/render_convergence_chart.py   dependency-free SVG renderer for that chart, with tests
 ```
 
@@ -149,6 +150,7 @@ references/evidence.md                要收集哪些证据、候选怎么登记
 references/convergence.md             最终收敛图的规矩
 references/continuous-line.md         连续优化线的开场授权、台账、续跑
 references/floors.md                  两个地板：不靠计数器，分清在算还是在等数据
+references/virtual-machine.md         开发机是虚拟机、没有硬件计数器时，怎么结合 cpu-clock 采样、callgrind 和 strace
 scripts/render_convergence_chart.py   不依赖第三方库的收敛图出图脚本，带测试
 ```
 

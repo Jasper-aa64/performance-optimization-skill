@@ -28,7 +28,9 @@ The symptom class selects the first evidence; it is a routing aid, not a
 mandatory tool run. Source reading and runtime evidence are complementary.
 perf/PMU is one option, never a requirement for every project: projects without
 a PMU adapter use their own runtime evidence (logs, counters, traces, service
-statistics). A missing capability is recorded and reported, not forced.
+statistics). A missing capability is recorded and reported, not forced. If the
+development host is a virtual machine, read
+[working on a virtual machine](references/virtual-machine.md) before choosing tools.
 
 | Symptom | First look | Next evidence to obtain |
 |---|---|---|
@@ -63,6 +65,7 @@ reference is `content/ref/bottlenecks.md`.
 | Report shows bare addresses | `{#symbols}`: stripped binary, or a path under `/tmp/perf-` that perf before 6.11 reads as a JIT map |
 | perf stat output | `{#stat-ratios}` |
 | perf report output | `{#report-lines}`; annotate any function with >= 20% of samples, then `{#annotate-scan}` (samples often land one instruction after the slow one) |
+| The development host is a virtual machine, or the counter probe failed | [working on a virtual machine](references/virtual-machine.md): which counters to distrust, and how sampled time, callgrind instruction counts and `strace` together replace IPC and miss rates |
 | No hardware counters, and loads dominate annotate or the time may be waiting for memory | [the two floors](references/floors.md), in place of the IPC and miss-rate readings that `{#stat-ratios}` and annotate check 6 ask for |
 | Threads contend, or throughput stops scaling with cores | `{#c2c}`, `{#scaling}` |
 | A profile or source signal | `grep -rH "^signal:" --include="*.md" --exclude="*.zh.md" <blog-root>/content/bottlenecks` (one line per card; rendered as `{#lookup}`), then read only the matching card `content/bottlenecks/<id>.md`; if none matches, return to the symptom table above |
