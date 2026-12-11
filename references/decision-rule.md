@@ -43,8 +43,12 @@ narrows with the square root of the number of rounds.
 - Set the minimum effect from what the change is worth in complexity, not from
   the noise. Without it, enough rounds will land any trivial gain.
 - Fix the number of rounds from the sd of the A/A run before the first
-  candidate: `n` is about `(2 * sd / half_width)^2`. Do not add rounds because a
-  result came close.
+  candidate. For a given half width, `n` is about `(2 * sd / half_width)^2`; to
+  detect a true effect 80% of the time, about `(2.8 * sd / effect)^2`, plus two
+  or three when n is small. Do not add rounds because a result came close.
+- If the project has an earlier contract, start from its decision rule. Replacing
+  it needs a written reason and the owner's agreement; a new project or a tight
+  schedule is not a reason to improvise a weaker one.
 - A miss is recorded as "not confirmed at this resolution", not "no effect".
 - Report the interval next to the verdict, including for guards. A tail
   percentile with an interval of a microsecond cannot rule out a small
