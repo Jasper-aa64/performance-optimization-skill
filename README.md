@@ -68,7 +68,10 @@ references/continuous-line.md         authorization, ledger and resuming for a c
 references/decision-rule.md           how to decide small effects: intervals, minimum effect, output contents
 references/floors.md                  two floors: computation vs waiting for data, without counters
 references/virtual-machine.md         no hardware counters: combining cpu-clock samples, callgrind and strace
+references/splitting-machines.md      one machine counts, another times: who does what, checks for small differences
+references/windows-machine.md         reading hardware counters and timing on a physical Windows machine
 scripts/render_convergence_chart.py   dependency-free SVG renderer for that chart, with tests
+scripts/windows/                      counter reader for Windows (pmc.cpp) and its known-answer programs (ctl.cpp)
 ```
 
 ## Install
@@ -153,7 +156,10 @@ references/continuous-line.md         连续优化线的开场授权、台账、
 references/decision-rule.md           小改动怎么判：置信区间、最小收益、逐项比对输出内容
 references/floors.md                  两个地板：不靠计数器，分清在算还是在等数据
 references/virtual-machine.md         开发机是虚拟机、没有硬件计数器时，怎么结合 cpu-clock 采样、callgrind 和 strace
+references/splitting-machines.md      一台数指令、另一台计时：谁干什么，小差值算数之前要查什么
+references/windows-machine.md         在 Windows 物理机上读硬件计数器和计时
 scripts/render_convergence_chart.py   不依赖第三方库的收敛图出图脚本，带测试
+scripts/windows/                      Windows 上读硬件计数器的小工具（pmc.cpp），和检验它的已知答案程序（ctl.cpp）
 ```
 
 ### 安装

@@ -66,6 +66,7 @@ reference is `content/ref/bottlenecks.md`.
 | perf stat output | `{#stat-ratios}` |
 | perf report output | `{#report-lines}`; annotate any function with >= 20% of samples, then `{#annotate-scan}` (samples often land one instruction after the slow one) |
 | The development host is a virtual machine, or the counter probe failed | [working on a virtual machine](references/virtual-machine.md): which counters to distrust, and how sampled time, callgrind instruction counts and `strace` together replace IPC and miss rates |
+| One machine can count but not time, or time but not count | [splitting the work across machines](references/splitting-machines.md): which machine takes which job, and the checks before a small difference counts |
 | No hardware counters, and loads dominate annotate or the time may be waiting for memory | [the two floors](references/floors.md), in place of the IPC and miss-rate readings that `{#stat-ratios}` and annotate check 6 ask for |
 | Threads contend, or throughput stops scaling with cores | `{#c2c}`, `{#scaling}` |
 | A profile or source signal | `grep -rH "^signal:" --include="*.md" --exclude="*.zh.md" <blog-root>/content/bottlenecks` (one line per card; rendered as `{#lookup}`), then read only the matching card `content/bottlenecks/<id>.md`; if none matches, return to the symptom table above |

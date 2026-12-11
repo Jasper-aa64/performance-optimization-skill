@@ -131,36 +131,9 @@ the contract's timing confirmation, because fewer instructions can be slower.
 
 ## Adding a physical machine for timing
 
-When the VM can count instructions but times poorly, split the work: count on
-the VM with callgrind, time on a physical desktop, even one with another
-operating system or CPU vendor.
-
-1. Build the same source on both. Keep missing system headers in a separate
-   shim directory, never in the product code.
-2. Run the output check on both and compare the hashes. Different output means
-   the two machines are not measuring the same program.
-3. Rank candidates that remove work by instruction count on the VM.
-4. Confirm in interleaved rounds on the desktop, with its own A/A.
-5. Confirm the final version once on a machine like the one it will run on.
-
-Never subtract or average times across the machines. Compare the direction and
-rough size; CPU and compiler change the nanoseconds.
-
-On Windows, two things disturb the A/A:
-
-- The load address of an executable is chosen per file and stays the same until
-  reboot. Two copies of one build can differ by a few nanoseconds in every
-  round, and more rounds only make that bias look significant.
-- The first runs of a newly written file are noisier. The cause was not
-  established; background scanning of new files is one candidate.
-
-So prepare several copies of each arm, run each one twice unrecorded, then
-rotate through them. On the path below, 32 A/A rounds went from about +/- 9 ns
-on the VM to +/- 3 ns on a desktop, and both changes measured on both machines
-were faster on both: 43 and 47 ns for one, 37 and 50 to 60 ns for the other.
-
-A desktop does not replace the VM for system calls, wakeups, scheduling or tail
-latency: those belong to the operating system being measured.
+When the VM can count instructions but times poorly, keep counting here and time
+on a physical machine, even one with another operating system or CPU vendor:
+[splitting the work across machines](splitting-machines.md).
 
 ## Worked example
 
