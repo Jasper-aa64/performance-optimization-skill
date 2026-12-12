@@ -65,7 +65,7 @@ agents/openai.yaml                    Codex display metadata
 references/evidence.md                what evidence to gather, how to record a candidate, how to read uncertainty
 references/convergence.md             rules for the final convergence chart
 references/continuous-line.md         authorization, ledger and resuming for a continuous line
-references/decision-rule.md           how to decide small effects: intervals, minimum effect, output contents
+references/decision-rule.md           how to decide small effects: intervals, rounds, output contents
 references/floors.md                  two floors: computation vs waiting for data, without counters
 references/virtual-machine.md         no hardware counters: combining cpu-clock samples, callgrind and strace
 references/splitting-machines.md      one machine counts, another times: who does what, checks for small differences

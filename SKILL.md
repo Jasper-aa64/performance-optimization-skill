@@ -215,8 +215,8 @@ uses the confirmation result - not the best screening number, which is
 naturally inflated by selection.
 
 When writing either rule, read [the decision rule](references/decision-rule.md):
-judge on the confidence interval of the paired differences plus a minimum
-effect, not on the largest A/A difference, and compare the contents of every
+judge on the confidence interval of the paired differences, with rounds fixed
+in advance, not on the largest A/A difference, and compare the contents of every
 output, not their count.
 
 Confirmation also reads the contract's guard metrics on the same runs. A guard

@@ -31,8 +31,8 @@ Two environment-specific guides go with this page. Read one only when it applies
    separate shim directory, never in the product code.
 2. Run the output check on each and compare the hashes. Different output means
    the machines are not measuring the same program.
-3. Accept the timing entry: an A/A, and a deliberate slowdown the size of the
-   smallest effect that matters.
+3. Accept the timing entry: an A/A, and a deliberate slowdown of the declared
+   effect size.
 4. Use counts and counters to find a candidate, and write down what it saves.
 5. Screen and confirm it on the timing machine, in interleaved rounds, against
    its exact parent build.
@@ -50,10 +50,6 @@ clock read, for example, can be expensive on a VM and nearly free on a desktop.
 - **New executables.** Give each arm several copies and run them unrecorded until
   their readings agree, then rotate through them. A fixed number of warmup runs
   is not always enough.
-- **Code placement.** Pad the source files with unreachable bytes and time a few
-  such builds. Their spread is what moving code around costs or gains by luck. A
-  gain no larger than that spread needs another explanation, such as fewer
-  instructions, before it counts.
 - **Two modes.** If one build sometimes runs in a clearly slower mode, count
   instructions in both modes before blaming the machine. More instructions means
   the program took another path, often inside the allocator.
@@ -72,7 +68,6 @@ counting and a Windows desktop for timing and counters:
   aimed at removing work: one lookup instead of several, one hash instead of one
   per layer, fewer copies of the same string.
 - The clock interval alone was 26.7 ns of every reading.
-- Four placements of the same source spread over about 7 ns.
 - One build ran at about 200 or 470 ns per tick depending on the process. The
   slow runs executed about 4,400 more instructions per tick. On other runs,
   attribution by module put most of the growth in the system allocator.

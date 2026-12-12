@@ -31,21 +31,24 @@ narrows with the square root of the number of rounds.
 
 | Stage | Rule | Starting point |
 |---|---|---|
-| Entry acceptance | A/A interval contains 0; a deliberate slowdown of about the smallest effect that matters is detected | same number of rounds as a confirmation |
+| Entry acceptance | A/A interval contains 0; a deliberate slowdown of the declared effect size is detected | same number of rounds as a confirmation |
 | Screening | mean difference points the right way | 6 rounds |
-| Confirmation | interval excludes 0 and the mean reaches the minimum effect | 16 to 32 fresh rounds |
+| Confirmation | interval lies wholly on the faster side of 0 | rounds fixed from the A/A sd and the declared effect size |
 | Tail guard | fails only when its whole interval is on the worse side | same runs |
 | Second workload | its interval is not wholly on the worse side | 6 rounds |
 
 - Screening may be loose. A useless candidate costs one confirmation; a real one
   that is screened out is lost. Landing is decided on fresh data, so a loose
   screen does not weaken it.
-- Set the minimum effect from what the change is worth in complexity, not from
-  the noise. Without it, enough rounds will land any trivial gain.
-- Fix the number of rounds from the sd of the A/A run before the first
-  candidate. For a given half width, `n` is about `(2 * sd / half_width)^2`; to
-  detect a true effect 80% of the time, about `(2.8 * sd / effect)^2`, plus two
-  or three when n is small. Do not add rounds because a result came close.
+- Declare, before the first candidate, the smallest effect the line wants to
+  detect. It sets the number of rounds and nothing else: it is not a landing
+  threshold.
+- Fix the number of rounds from the sd of the A/A run and that effect: about
+  `(2.8 * sd / effect)^2` to detect it 80% of the time, plus two or three when n
+  is small. Do not add rounds because a result came close.
+- Report a rank-based estimate (Hodges-Lehmann) next to the mean. A large gap
+  between them means an outlier round; find its cause before reading the
+  interval.
 - If the project has an earlier contract, start from its decision rule. Replacing
   it needs a written reason and the owner's agreement; a new project or a tight
   schedule is not a reason to improvise a weaker one.
@@ -119,7 +122,6 @@ Continuing the trading path of [working on a virtual machine](virtual-machine.md
   bookkeeping had skipped the day's highest and lowest equity, which a drawdown
   limit reads, and a full queue silently dropped updates. The order count had
   matched every time. Both were repaired before the line went on.
-- Four more candidates landed, with a minimum effect of 30 ns. Two were real but
-  small, 22 +/- 12 and 27 +/- 11 ns, and were left out.
+- Four more candidates landed.
 - The path went from 972 to 560 ns. An empty loop on the same core had a median
   of 0.8 us and a p99.9 of 5.5 us, so most of the remaining tail was the host.
