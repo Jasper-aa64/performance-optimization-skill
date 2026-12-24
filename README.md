@@ -153,7 +153,7 @@ agents/openai.yaml                    Codex 里显示的名字和默认提示
 references/evidence.md                要收集哪些证据、候选怎么登记、不确定性怎么读
 references/convergence.md             最终收敛图的规矩
 references/continuous-line.md         连续优化线的开场授权、台账、续跑
-references/decision-rule.md           小改动怎么判：置信区间、最小收益、逐项比对输出内容
+references/decision-rule.md           小改动怎么判：置信区间、轮数、逐项比对输出内容
 references/floors.md                  两个地板：不靠计数器，分清在算还是在等数据
 references/virtual-machine.md         开发机是虚拟机、没有硬件计数器时，怎么结合 cpu-clock 采样、callgrind 和 strace
 references/splitting-machines.md      一台数指令、另一台计时：谁干什么，小差值算数之前要查什么

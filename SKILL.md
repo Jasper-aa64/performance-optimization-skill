@@ -112,12 +112,20 @@ conclusion: run the same build as both arms repeatedly and check the noise
 level with no systematic arm difference; make the state reset reproducible;
 make the correctness criterion catch known errors of the kinds the allowed
 changes risk - a lost or duplicated update, a reordered floating-point
-accumulation - and check that it covers every output the contract names; and
+accumulation - and check that it covers every output the contract names; show
+that the checked path is the timed path, by a checksum of the final state taken
+after the timer stops and equal across the checked run and every arm; and
 keep the raw records complete with correct units; and read each arm's actual
 build configuration from the build system's own record (its cache, the compile
 commands, switches recorded in the binary), not from documentation, and check
 it matches the contract. A property the criterion cannot see is recorded as a gap and checked by reading each landed patch. A
 failed acceptance is handled as "measurement itself unreliable".
+
+The known errors are kept as a set of behavioral mutation checks and run again
+after each landing: the unbroken version passes first, every mutation is caught,
+one that no longer applies to the code fails the check, and one more fault is
+caught by the sanitizer build. Details are in
+[the decision rule](references/decision-rule.md).
 
 Each project's adapter carries its own commands, thresholds and verdict labels.
 Do not carry one project's commands, historical budgets or labels into
@@ -150,7 +158,9 @@ Also record, before the first run:
   data shape and mix, rates and bursts, concurrency, cache and page state,
   connection and failure behavior. A synthetic fixture is fine for screening;
   the differences decide what the real-workload check before landing must
-  cover.
+  cover. State the distance separately for each major cost of the program; a
+  fixture can be closer to production on one dimension and further on another,
+  so do not call it 'closer' overall.
 - Host state: CPU model, frequency policy and turbo, pinning and isolated
   cores, other load and how it is kept out (a lock, a quiet window), huge
   pages, NUMA placement, warmup. Record what was observed, not what was
@@ -207,21 +217,24 @@ of time. Profiling/instrumented runs are separate from promotion measurements.
 
 ## Screen candidates, confirm separately
 
-Screening (exploration) only picks candidates: write the screening rule and the
-candidate cap into the contract before screening, and record how many were
-screened. Selected candidates are concluded from pre-agreed, FRESH confirmation
-measurements. Screening data is never merged into confirmation, and the report
-uses the confirmation result - not the best screening number, which is
-naturally inflated by selection.
+Screening (exploration) only picks candidates: write the screening rule, the
+target workloads and the candidate cap into the contract before screening, and
+record how many were screened. At most one variant per hypothesis enters
+confirmation, the best-screened one. Selected candidates are concluded from
+pre-agreed, FRESH confirmation measurements. Screening data is never merged into
+confirmation, and the report uses the confirmation result - not the best
+screening number, which is naturally inflated by selection.
 
 When writing either rule, read [the decision rule](references/decision-rule.md):
 judge on the confidence interval of the paired differences, with rounds fixed
-in advance, not on the largest A/A difference, and compare the contents of every
-output, not their count.
+in advance, not on the largest A/A difference, correct for several intervals when
+any one of them can decide, and compare the contents of every output, not their
+count.
 
 Confirmation also reads the contract's guard metrics on the same runs. A guard
-beyond its tolerance ends the candidate, or goes to the user as a stated
-tradeoff; it is never left out of the report.
+whose whole interval lies beyond its tolerance on the worse side ends the
+candidate, or goes to the user as a stated tradeoff; it is never left out of the
+report.
 
 Every patch identity stands alone: a patch changed after seeing results is a
 new candidate without inherited evidence, and merging two candidates is a new
@@ -242,6 +255,11 @@ The floor condition applies only when the allowed changes keep the layout, the
 bytes touched and the cores the floors were measured on; changes outside that
 can go below the floors, so with them the stop rule uses budget and N alone.
 Inside that authorization, do not stop to ask; report at the end.
+
+The signed contract stays in its own file, which `ledger.md` refers to. It pins
+the commit of this skill, and of the reference cards if they are used, and the
+line reads both from a frozen export. It overrides the default stop rules when
+it names the differences before the first candidate.
 
 N counts hypotheses, not patches: variants of one idea screened together, such
 as a sweep of one parameter, count once. A candidate that loses closes its
@@ -270,9 +288,9 @@ request falls back to an ordinary optimize run and the gap is stated.
    chart from those numbers.
 
 The ledger is the line's memory: after a context reset or in a new session, read
-it before anything else and continue from its next step, never from
-recollection. Its layout, resuming and the final re-measure are in
-[the continuous-line rules](references/continuous-line.md).
+it and the contract it names before anything else and continue from its next
+step, never from recollection. Its layout, resuming and the final re-measure are
+in [the continuous-line rules](references/continuous-line.md).
 
 ## Interpret and stop
 

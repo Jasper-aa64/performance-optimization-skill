@@ -34,16 +34,23 @@ narrows with the square root of the number of rounds.
 | Entry acceptance | A/A interval contains 0; a deliberate slowdown of the declared effect size is detected | same number of rounds as a confirmation |
 | Screening | mean difference points the right way | 6 rounds |
 | Confirmation | interval lies wholly on the faster side of 0 | rounds fixed from the A/A sd and the declared effect size |
-| Tail guard | fails only when its whole interval is on the worse side | same runs |
-| Second workload | its interval is not wholly on the worse side | 6 rounds |
+| Guard, tails included | fails only when its whole interval is beyond its tolerance on the worse side | same runs |
+| Second workload | its interval is not wholly beyond its tolerance on the worse side | 6 rounds |
 
 - Screening may be loose. A useless candidate costs one confirmation; a real one
   that is screened out is lost. Landing is decided on fresh data, so a loose
   screen does not weaken it.
+- Name the target workloads before screening. At most one variant per hypothesis
+  enters confirmation, the best-screened one: confirming several variants gives
+  one idea several chances to land by luck.
+- A tolerance is the one the contract gives that guard, and 0 when it names none
+  for a second workload. A guard read as a single value, such as peak memory, is
+  compared with its tolerance directly.
 - Declare, before the first candidate, the smallest effect the line wants to
   detect. It sets the number of rounds and nothing else: it is not a landing
   threshold.
-- Fix the number of rounds from the sd of the A/A run and that effect: about
+- Fix the number of rounds from that effect and the largest `sd` seen across the
+  acceptance sessions, not the most favorable one: about
   `(2.8 * sd / effect)^2` to detect it 80% of the time, plus two or three when n
   is small. Do not add rounds because a result came close.
 - Report a rank-based estimate (Hodges-Lehmann) next to the mean. A large gap
@@ -59,6 +66,32 @@ narrows with the square root of the number of rounds.
 - Dropping the slowest 0.1% before averaging rarely helps. Noise usually moves a
   whole run, and pairing and more rounds address that. Check on A/A data before
   choosing such a metric, never after seeing a candidate.
+- A landing smaller than the measured layout spread is reported as faster for
+  this binary, not attributed to the source change. The layout spread is how far
+  the time moves between builds of the same source that differ only in code
+  placement, such as link order or padding; more runs of one binary do not
+  reduce it.
+
+## Several intervals in one decision
+
+A decision often reads m intervals, such as two inputs under two workloads.
+Write down before screening which intervals it reads and how they combine.
+
+- **Any one of the m can trigger the outcome**: an A/A check that fails when one
+  interval excludes 0, a guard that fails on any workload, a winner named on any
+  workload. Use `t(1 - 0.025/m, n-1)` in place of `t(0.975, n-1)`; for m = 4 that
+  is a 98.75% interval. The chance of any false trigger then stays within 5%.
+  Without it, four independent A/A intervals fail a sound entry about 19% of the
+  time. The wider interval also resolves less: for m = 4 the 2.8 in the rounds
+  formula becomes 3.3, and a corrected guard misses more small regressions, so
+  report its interval.
+- **All m must hold**, as when a landing needs every target workload to be
+  faster: keep 95%. Requiring all of them does not raise the chance of a false
+  landing. Power multiplies instead: two independent workloads at 80% each pass
+  together 64% of the time. Plan extra rounds (3.2 in place of 2.8 gives each of
+  two 90%, about 80% together), or authorize one rerun in the contract. A rerun is
+  judged on its own fresh data, and for a confirmation it is a second chance at
+  a false landing, so say so in the report.
 
 ## Order candidates by how they save time
 
@@ -85,11 +118,25 @@ Before opening a line, make a check mode of the harness that
 - compares extremes as well as final values. Moving work to a background batch
   keeps the final value and loses the peaks inside a batch;
 - counts anything dropped, and fails when it is not zero;
+- checks the path that is timed. After the timer stops, the timed run computes a
+  checksum of its final state, which must be equal across the checked run and
+  every arm. Otherwise the check may cover code the timer never ran;
 - is run on the original several times first, to learn which outputs are
   deterministic.
 
-Show that it rejects a deliberately broken build. Rerun it on versions that
-landed under a weaker check: they are not exempt.
+Show that it rejects deliberately broken builds. Keep a small set of behavioral
+mutations, at least one for each kind of error the allowed changes risk, such as
+a lost update, a wrong boundary or a reordered accumulation:
+
+- the unbroken build passes first, or a rejection means nothing;
+- every mutation is caught. One that no longer applies to the code is stale, and
+  a stale mutation fails the check until it is ported;
+- one further fault, such as an out-of-bounds read, is caught by the sanitizer
+  build, which shows that the sanitizers are on;
+- the set runs again after each landing, because the landed patch may have moved
+  the code a mutation targets.
+
+Rerun the check on versions that landed under a weaker one: they are not exempt.
 
 ## Stacked candidates
 
