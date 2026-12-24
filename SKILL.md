@@ -69,7 +69,7 @@ reference is `content/ref/bottlenecks.md`.
 | One machine can count but not time, or time but not count | [splitting the work across machines](references/splitting-machines.md): which machine takes which job, and the checks before a small difference counts |
 | No hardware counters, and loads dominate annotate or the time may be waiting for memory | [the two floors](references/floors.md), in place of the IPC and miss-rate readings that `{#stat-ratios}` and annotate check 6 ask for |
 | Threads contend, or throughput stops scaling with cores | `{#c2c}`, `{#scaling}` |
-| A profile or source signal | `grep -rH "^signal:" --include="*.md" --exclude="*.zh.md" <blog-root>/content/bottlenecks` (one line per card; rendered as `{#lookup}`), then read only the matching card `content/bottlenecks/<id>.md`; if none matches, return to the symptom table above |
+| A profile or source signal | `grep -rH "^signal:" --include="*.md" --exclude="*.zh.md" <blog-root>/content/bottlenecks` (one line per card; rendered as `{#lookup}`), then read only the matching card `content/bottlenecks/<id>.md`; if none matches, check the symptom table for missed evidence, then propose an evidence-backed hypothesis directly (`card=none`) |
 | Writing new code | bottleneck reference `{#new-code}`, `{#isa-dispatch}` |
 | A long fix such as SIMD widening | the card's `source:` file, plus its `-impl.md` sibling if any, in intel/intel-performance-skills at commit 3e33aec |
 | Why a bottleneck costs time | the posts the card links to |
@@ -80,9 +80,14 @@ reference is `content/ref/bottlenecks.md`.
 | The line has converged, or a continuous line's stop rule fired | [the convergence chart rules](references/convergence.md); render with `scripts/render_convergence_chart.py` |
 
 Once a signal matches a card, read the card before editing; do not fix from
-memory. A card's verify items are self-checks; promotion still follows the
-contract and fresh confirmation here. New bottlenecks arrive as new card files,
-so route through the lookup rather than to individual cards.
+memory. When no card matches, an uncarded hypothesis may still proceed under the
+same evidence checklist, correctness gate and fresh confirmation (record
+`card=none` in `candidates.tsv`): cards accelerate known patterns and never
+block project-specific or novel optimizations. A card's verify items are
+self-checks; promotion still follows the contract and fresh confirmation here.
+During post-line review, distill any recurring general pattern that landed
+without a card into a new card file (leaving project-specific tricks in the
+project's own docs); route through the lookup rather than to individual cards.
 
 ## Discover before invoking
 
