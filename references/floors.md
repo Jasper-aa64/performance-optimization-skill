@@ -32,9 +32,22 @@ Measure the real version and its two floors in the same session, interleaved;
 numbers from different sessions are not compared. Give each floor as many runs
 as the real version gets in that session and report its interval: a floor
 measured twice cannot say how close the real version is.
-In a continuous line do this for the baseline and again after every landing, with a short A/A of the real
-version in the same session, because a landed patch can change the work, the
-loads or both, and the noise at its speed.
+
+## When to measure them in a continuous line
+
+Measure the floors of the baseline, then on demand rather than after every
+landing:
+
+- when they would decide which direction to try next;
+- when the consecutive misses reach N, before the line stops on them;
+- at a checkpoint, and before the stop rule's floor condition is allowed to fire.
+
+Each time, add a short A/A of the real version in the same session, because its
+noise changes with its speed. A landing that changes the layout, the bytes
+touched or the cores marks the floors `stale` in the line's state, and a stale
+floor supports no conclusion. After any other landing they still belong to the
+version they were measured on: quote them with that version, never as the
+distance of the current one. Callgrind counts follow the same schedule.
 
 ## Read them
 

@@ -38,7 +38,9 @@ The skill tells the agent which step it is in and what to read next.
    unconfirmed result ends that candidate. A run stops on the agreed budget,
    invalid evidence, a scope violation or a stop rule written in advance. A
    continuous line lands each confirmed candidate, measures the next against it
-   and keeps its ledger on disk until its stop rule fires. At the end, draw the
+   and keeps a small state file and an append-only log on disk until its stop
+   rule fires. It starts a fresh session for each candidate and runs every step
+   through one runner that answers `PASS`, `FAIL` or `INFRA`. At the end, draw the
    final chart with landed, confirmed optimizations only. Before pushing:
    the full suite on a clean export of the exact commit, a re-check on the real
    workload, and a benchmark and regression tests left behind.
@@ -64,13 +66,14 @@ SKILL.md                              router and rules
 agents/openai.yaml                    Codex display metadata
 references/evidence.md                what evidence to gather, how to record a candidate, how to read uncertainty
 references/convergence.md             rules for the final convergence chart
-references/continuous-line.md         authorization, ledger and resuming for a continuous line
-references/decision-rule.md           how to decide small effects: intervals, rounds, output contents
+references/continuous-line.md         a continuous line: authorization, state and ledger, sessions, runner, hooks
+references/decision-rule.md           how to decide small effects: intervals, rounds, output contents, which check runs when
 references/floors.md                  two floors: computation vs waiting for data, without counters
 references/virtual-machine.md         no hardware counters: combining cpu-clock samples, callgrind and strace
 references/splitting-machines.md      one machine counts, another times: who does what, checks for small differences
 references/windows-machine.md         reading hardware counters and timing on a physical Windows machine
 scripts/render_convergence_chart.py   dependency-free SVG renderer for that chart, with tests
+scripts/line_state.py                 reference helper for state.json, ledger.jsonl and capped summaries, with tests
 scripts/windows/                      counter reader for Windows (pmc.cpp) and its known-answer programs (ctl.cpp)
 ```
 
@@ -132,7 +135,7 @@ skill 告诉 agent 现在在哪一步、下一步读什么。
 2. **找时间花在哪。** 按手上有什么（还没测、有 `perf stat`、有 `perf report`、线程抢、多核扩展不上去）路由到博客 perf 专题对应的小节。先探测硬件计数器；没有 PMU 的虚拟机上，用 `cpu-clock` 采样加 annotate。再量热点在端到端指标里的占比，这个占比就是收益上限。
 3. **认瓶颈。** 拿信号去瓶颈查找表里对（一张卡片一行），只读对上的那张卡片：信号、原因、修法、验证、讲原理的链接。不凭记忆改。
 4. **改和收。** 一个候选一个可审的假设；先正确性，后性能，动了线程共享或裸内存的还要过 sanitizer 构建。筛选只负责挑候选，结论只看事先约定、用全新数据的确认，确认时护栏指标一起看。卡片里的"验证"只算自查，不算验收。
-5. **停和收敛。** 正确性失败、没过筛、没确认，只结束这一个候选；预算用完、证据无效、越界，或者事先写下的停线规则到了，才停下这次运行。连续优化线确认一个就落地一个，下一个跟落地版比，台账写在盘上，直到停线规则触发。最后画收敛图：只画已落地、已确认的优化。推送前：在要推的提交的干净导出上跑全套测试，在真实负载上复核，留下基准和回归测试。
+5. **停和收敛。** 正确性失败、没过筛、没确认，只结束这一个候选；预算用完、证据无效、越界，或者事先写下的停线规则到了，才停下这次运行。连续优化线确认一个就落地一个，下一个跟落地版比，盘上留一份很小的状态文件和一份只追加的日志，直到停线规则触发；每个候选开一个新会话，每一步都走同一个 runner，只回 `PASS`、`FAIL` 或 `INFRA`（环境出错，不算候选失败）。最后画收敛图：只画已落地、已确认的优化。推送前：在要推的提交的干净导出上跑全套测试，在真实负载上复核，留下基准和回归测试。
 
 ### 怎么分层加载
 
@@ -152,13 +155,14 @@ SKILL.md                              路由和规矩
 agents/openai.yaml                    Codex 里显示的名字和默认提示
 references/evidence.md                要收集哪些证据、候选怎么登记、不确定性怎么读
 references/convergence.md             最终收敛图的规矩
-references/continuous-line.md         连续优化线的开场授权、台账、续跑
-references/decision-rule.md           小改动怎么判：置信区间、轮数、逐项比对输出内容
+references/continuous-line.md         连续优化线：开场授权、状态和台账、会话、runner、钩子
+references/decision-rule.md           小改动怎么判：置信区间、轮数、逐项比对输出内容、哪道检查什么时候跑
 references/floors.md                  两个地板：不靠计数器，分清在算还是在等数据
 references/virtual-machine.md         开发机是虚拟机、没有硬件计数器时，怎么结合 cpu-clock 采样、callgrind 和 strace
 references/splitting-machines.md      一台数指令、另一台计时：谁干什么，小差值算数之前要查什么
 references/windows-machine.md         在 Windows 物理机上读硬件计数器和计时
 scripts/render_convergence_chart.py   不依赖第三方库的收敛图出图脚本，带测试
+scripts/line_state.py                 管 state.json、ledger.jsonl 和限长摘要的参考脚本，带测试
 scripts/windows/                      Windows 上读硬件计数器的小工具（pmc.cpp），和检验它的已知答案程序（ctl.cpp）
 ```
 

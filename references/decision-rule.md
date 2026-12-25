@@ -133,10 +133,42 @@ a lost update, a wrong boundary or a reordered accumulation:
   a stale mutation fails the check until it is ported;
 - one further fault, such as an out-of-bounds read, is caught by the sanitizer
   build, which shows that the sanitizers are on;
-- the set runs again after each landing, because the landed patch may have moved
-  the code a mutation targets.
+- the set runs again for each landing, in the tiers below, because the landed
+  patch may have moved the code a mutation targets;
+- a mutant that does not compile, or a run that broke for a reason of its own, is
+  reported separately and never counted as caught.
 
 Rerun the check on versions that landed under a weaker one: they are not exempt.
+
+## Which check runs when
+
+In a continuous line, cheap checks run early and often; expensive ones run once,
+on the tree that matters.
+
+| Gate | Checks |
+|---|---|
+| Before any timing | build, unit tests, replay or output check |
+| After `confirm` passes, before `land` | sanitizers once, on the exact tree to be landed; then the mutation tier |
+| Every 3rd landing, and before the final re-measure | the full mutation suite, uncached |
+
+- Sanitizers say nothing about speed, so running them on a candidate that then
+  fails its screen or confirmation is wasted. They keep their veto: a report ends
+  the candidate however fast it is, and the repaired patch is a new candidate
+  with fresh timing. If the tree changes after they ran, they run again.
+- The mutation tier of one landing is a dry check that every rule still applies
+  to the code (0 stale), then the mutants of the files the patch modified plus a
+  fixed set for the core invariants. Name that set in the contract.
+- The full suite catches what the tier missed. When it fails, the landings since
+  the last full run are in doubt too: check each again with the repaired check.
+- Do not store a `PASS` to skip a later run. Moving the sanitizers should remove
+  most duplicates. If some persist, a stored result is safe only when its key
+  covers every input: all source and test data, new untracked files included,
+  the toolchain, flags, environment and the check scripts. Landing and checkpoint
+  gates run uncached regardless.
+- For a larger suite, compile all mutants into one build (mutant schemata, for
+  example under `-DENABLE_MUTANTS`) and select one at run time, so that the suite
+  costs one build instead of one per mutant. With no mutant selected that build
+  must pass, and the macro must be absent from every timed build.
 
 ## Stacked candidates
 

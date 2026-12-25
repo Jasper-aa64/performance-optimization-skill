@@ -77,12 +77,13 @@ reference is `content/ref/bottlenecks.md`.
 | A confirmed candidate is about to be pushed or merged | *Before landing, and after* below |
 | Writing the screening or confirmation rule, or a small effect that won every round but failed | [the decision rule](references/decision-rule.md) |
 | Opening or resuming a continuous line | *Run a continuous line* below, then [the continuous-line rules](references/continuous-line.md) for the authorization, ledger and resuming |
+| Building the runner of a line, or its output floods the context | [the continuous-line rules](references/continuous-line.md), *One runner* and *Hooks against bypass* |
 | The line has converged, or a continuous line's stop rule fired | [the convergence chart rules](references/convergence.md); render with `scripts/render_convergence_chart.py` |
 
 Once a signal matches a card, read the card before editing; do not fix from
 memory. When no card matches, an uncarded hypothesis may still proceed under the
 same evidence checklist, correctness gate and fresh confirmation (record
-`card=none` in `candidates.tsv`): cards accelerate known patterns and never
+`card=none` in the candidate's record): cards accelerate known patterns and never
 block project-specific or novel optimizations. A card's verify items are
 self-checks; promotion still follows the contract and fresh confirmation here.
 During post-line review, distill any recurring general pattern that landed
@@ -127,10 +128,12 @@ it matches the contract. A property the criterion cannot see is recorded as a ga
 failed acceptance is handled as "measurement itself unreliable".
 
 The known errors are kept as a set of behavioral mutation checks and run again
-after each landing: the unbroken version passes first, every mutation is caught,
+for each landing: the unbroken version passes first, every mutation is caught,
 one that no longer applies to the code fails the check, and one more fault is
-caught by the sanitizer build. Details are in
-[the decision rule](references/decision-rule.md).
+caught by the sanitizer build. A landing runs the stale check on all of them and
+the mutants of what it modified; the full set runs every third landing and before
+the final re-measure. Details are in
+[the decision rule](references/decision-rule.md#which-check-runs-when).
 
 Each project's adapter carries its own commands, thresholds and verdict labels.
 Do not carry one project's commands, historical budgets or labels into
@@ -213,8 +216,10 @@ Explicitly account for moving work outside the timed window and rare costly path
 Build and correctness precede performance conclusions. A candidate that touches
 data shared between threads, memory ordering, object lifetimes, raw buffers or
 alignment also passes the project's address/undefined and thread sanitizer
-builds, or their equivalents, on the same tests; record which ran, and any
-report that was already there before the change. Record actual arm identity
+builds, or their equivalents, on the same tests before it lands; record which
+ran, and any report that was already there before the change. In a continuous
+line every candidate runs them once, after its confirmation, on the exact tree to
+be landed, and a report still ends the candidate. Record actual arm identity
 from the execution plan, never infer it from which run is faster. Preserve raw
 samples, artifacts, deviations and invalid attempts. Do not discard inconvenient
 samples or add attempts after seeing results unless that rule was authorized ahead
@@ -261,7 +266,7 @@ bytes touched and the cores the floors were measured on; changes outside that
 can go below the floors, so with them the stop rule uses budget and N alone.
 Inside that authorization, do not stop to ask; report at the end.
 
-The signed contract stays in its own file, which `ledger.md` refers to. It pins
+The signed contract stays in its own file, which `state.json` refers to. It pins
 the commit of this skill, and of the reference cards if they are used, and the
 line reads both from a frozen export. It overrides the default stop rules when
 it names the differences before the first candidate.
@@ -280,22 +285,33 @@ Before opening, check that the measurement entry can take a landed version as
 its baseline arm. If it can only compare a fixed original with a patch, the
 request falls back to an ordinary optimize run and the gap is stated.
 
-1. Accept the measurement entry, then measure [the two floors](references/floors.md).
+1. Accept the measurement entry, then measure [the two floors](references/floors.md)
+   of the baseline.
 2. Gather fresh evidence on the current landed version and list hypotheses;
    evidence from an earlier version is stale once something lands.
 3. Take one candidate through correctness, screening and fresh confirmation
    against the current landed version, never the original.
-4. Confirmed: land it as the next baseline and measure its floors. Otherwise
-   record it in the candidate table; the same idea may return on a later
-   version as a new candidate that inherits nothing.
-5. Write the ledger to disk, then return to step 2 until the stop rule fires.
-6. Re-measure the landed versions together in one final session and draw the
-   chart from those numbers.
+4. Confirmed: run the sanitizers and the mutation tier on the exact tree, then
+   land it as the next baseline. Otherwise record it; the same idea may return on
+   a later version as a new candidate that inherits nothing. Floors and callgrind
+   counts are measured again on demand, not after every landing.
+5. Write the state and the log to disk, then return to step 2 in a fresh session
+   until the stop rule fires.
+6. Run the full mutation suite, re-measure the landed versions together in one
+   final session and draw the chart from those numbers.
 
-The ledger is the line's memory: after a context reset or in a new session, read
-it and the contract it names before anything else and continue from its next
-step, never from recollection. Its layout, resuming and the final re-measure are
-in [the continuous-line rules](references/continuous-line.md).
+Run every step through one runner that answers `PASS`, `FAIL` or `INFRA` in a
+capped summary with a log path. `INFRA` means the step could not judge: it never
+rejects a hypothesis and never counts as a caught mutation.
+
+The files on disk are the line's memory: `state.json`, under 2 KB, says where the
+line is, and the append-only `ledger.jsonl` holds what happened and is queried,
+not re-read. After a context reset or in a new session, start from the state and
+the contract it names and continue from its next step, never from recollection.
+Keep the user's auto-compact window as the backstop and change sessions between
+candidates. The layout, session rules, runner, hooks and the final re-measure are
+in [the continuous-line rules](references/continuous-line.md); the reference
+helper is `scripts/line_state.py`.
 
 ## Interpret and stop
 
