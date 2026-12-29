@@ -1,4 +1,4 @@
-# performance-optimization
+# PerfHone 0.0 (`perf-hone`)
 
 An agent skill for performance work on real code. It takes an agent from "this is
 slow" to a decision backed by evidence: find where the time goes, recognize the
@@ -8,7 +8,7 @@ opening authorization it can keep going as a continuous line, landing each
 confirmed patch and measuring the next against it until a stop rule written in
 advance fires. A fresh paired comparison measures the aggregate gain.
 
-It runs in Codex (`$performance-optimization`) and in Claude Code or any agent
+It runs in Codex (`$perf-hone`) and in Claude Code or any agent
 that can read files. [中文说明在下面](#中文说明).
 
 ## The five steps
@@ -118,7 +118,7 @@ python -B -m unittest discover -s scripts -v
 
 一个给 agent 用的性能优化 skill，管的是从"这段代码慢"到"有证据的结论"：找出时间花在哪，认出是哪种瓶颈，一个假设写一个有边界的补丁，先过正确性，再用事先约定、用全新数据的测量确认，确认了才收。开场一次授权，还能连续跑一条优化线：确认一个落地一个，下一个跟落地版比，直到事先写好的停线规则触发。停线后，用全新的配对测量比较初版和最终版的整体差异。
 
-Codex 里用 `$performance-optimization` 调用；Claude Code 或其他能读文件的 agent 直接读 `SKILL.md`。
+Codex 里用 `$perf-hone` 调用；Claude Code 或其他能读文件的 agent 直接读 `SKILL.md`。
 
 ### 五步
 

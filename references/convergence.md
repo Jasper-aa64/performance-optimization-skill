@@ -45,7 +45,9 @@ stable file name and are overwritten, not versioned by date.
 
 ## Style
 
-- Line chart, about 1040 x 579 (16:9), light horizontal grid only.
+- Line chart, default about 1040 x 640 (adjust height per chart via `--height`
+  and tune the Y-axis ceiling to the data range so step-by-step drops stay
+  visually distinct rather than flattened), light horizontal grid only.
 - Title top-left in bold: `Landed safe optimizations: N` (Chinese:
   `已合入安全优化：N个`).
 - Subtitle right under it: `start -> end, cumulative gain X <unit> / Y%`.

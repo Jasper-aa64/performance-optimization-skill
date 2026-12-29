@@ -42,8 +42,15 @@ narrows with the square root of the number of rounds.
 - Confirm only the best-screened variant per hypothesis. Confirming several
   gives one idea several chances to land by luck.
 - Declare each guard's tolerance. Use zero as the starting point for a
-  non-target workload. Compare single values such as peak memory directly
-  with their tolerance.
+  non-target workload. Do **not** hardcode an automatic pass/fail cutoff for
+  peak memory / RSS by default: measure and report peak RSS on every run so real
+  space-time tradeoffs remain visible for review, and set a hard memory ceiling
+  only when the project explicitly names a budget (with headroom well above OS
+  page granularity). *Anti-example:* in `szse-orderbook` Line 4b, tightening the
+  RSS guard to strict `cand <= base` (`0%` tolerance) killed 12 of 17 failed
+  candidates on `+2 KB` to `+8 KB` (`+0.001%` to `+0.0039%`, 1-2 Windows 4 KB
+  pages of allocator jitter), including confirmed latency wins (`-0.18` to
+  `-0.50 ns`).
 - Declare the smallest detectable effect for each resolution before any
   candidate data. It sets power and sample size only. Landing still uses the
   contracted interval rule.

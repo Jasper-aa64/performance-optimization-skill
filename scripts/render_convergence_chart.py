@@ -114,6 +114,7 @@ def render_chart(
     remap_x: bool,
     zero_min: bool,
     labels: list[str],
+    height: int = 640,
 ) -> None:
     if not rows:
         raise ValueError("no rows selected for chart")
@@ -124,9 +125,10 @@ def render_chart(
     if len(point_labels) < len(rows):
         point_labels.extend([""] * (len(rows) - len(point_labels)))
 
-    width, height = 1040, 579
+    width = 1040
+    height = max(height, 420)
     left, top = 108, 92
-    plot_width, plot_height = 795, 380
+    plot_width, plot_height = 795, height - 199
     bottom = top + plot_height
     right = left + plot_width
 
@@ -208,6 +210,7 @@ def main() -> int:
     parser.add_argument("--unit", default="")
     parser.add_argument("--remap-x", action="store_true", help="Render selected rows as 0..N-1.")
     parser.add_argument("--zero-min", action="store_true", help="Force Y axis to start at zero.")
+    parser.add_argument("--height", type=int, default=640, help="SVG height in px (default 640; tune per chart).")
     args = parser.parse_args()
 
     labels = [item.strip() for item in args.labels.split(";") if item.strip()]
@@ -228,6 +231,7 @@ def main() -> int:
         remap_x=args.remap_x,
         zero_min=args.zero_min,
         labels=labels,
+        height=args.height,
     )
     print(args.output)
     return 0

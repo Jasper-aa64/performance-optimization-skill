@@ -1,9 +1,9 @@
 ---
-name: performance-optimization
+name: perf-hone
 description: Diagnose code-performance bottlenecks, develop bounded optimization patches, or evaluate existing patches using the project's performance harness and reproducible evidence. Use for agent-managed performance optimization (one candidate, or a continuous line that keeps landing confirmed patches under one opening authorization), profiling-guided C/C++ work, performance-patch evaluation, and the final convergence chart of an optimization line; not general refactoring, financial trading advice, or training a new statistical judge.
 ---
 
-# Performance optimization
+# PerfHone 0.0 (`perf-hone`)
 
 Guide the agent; reuse the harness. This skill does not implement a statistical
 judge, certify a universal error bound, or grant permission to publish changes.
@@ -136,7 +136,11 @@ Also record, before the first run:
 - Guard metrics: what must not get worse while the target metric improves -
   resident and peak memory, startup or ready time, CPU used by other threads
   and processes, throughput, the other tail of the distribution - each with a
-  tolerance. A guard without a tolerance is reported, not judged.
+  tolerance. A guard without a tolerance is reported, not judged. Peak RSS is
+  reported by default rather than hardcoded as an automatic pass/fail gate;
+  only set a hard memory ceiling when the project explicitly needs one
+  (otherwise 1-2 OS pages of allocator jitter can falsely reject real speedups,
+  see [guard tolerances](references/decision-rule.md#what-to-use-instead)).
 
 Missing metric targets need not block read-only diagnosis. They do block claims
 that an unspecified target was met. Missing executables, occupied locks or broken

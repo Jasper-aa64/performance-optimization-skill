@@ -1,6 +1,6 @@
 # Known gaps
 
-## Implemented in vNext-lite
+## Implemented in PerfHone 0.0
 
 These are workflow rules and templates. Each project's runner supplies the
 measurement and enforcement mechanisms.
@@ -16,19 +16,25 @@ measurement and enforcement mechanisms.
    each passed on only one sparse target. [Predeclare targets and guards](references/decision-rule.md#workload-targets-and-guards),
    [size N for exploration](references/continuous-line.md#opening-authorization)
    and flag profiles that include setup or post-timer checks.
+5. **Pre-screen mutation dry-run, inline hints, and no default RSS kill-switch.**
+   Dry-run all mutation rules before spending timing budget (classifying stale
+   rules as `INFRA`), inspect `nm -C` / `objdump -dC` hot call sites when
+   needed, and report Peak RSS instead of hardcoding a default pass/fail RSS
+   gate (Line 4b's zero-tolerance RSS gate false-killed 12 of 17 failed
+   candidates on `+2` to `+8 KB` OS page jitter).
 
 ## Open research
 
-5. **Code layout and line-wide inference** (tracked in `promotion-gate-audit`).
+6. **Code layout and line-wide inference** (tracked in `promotion-gate-audit`).
    Quantify layout-induced bias across randomized builds of both arms and
    model false landings over adaptive lines. Paper/Audit mode requires a plan
    for both. The routine gate makes no line-wide guarantee. Line 4's A/A
    pairs cannot estimate [layout spread](references/decision-rule.md#code-layout-variation).
-6. **Continuous vs. rotated sessions.** Compare matched workloads, starting
+7. **Continuous vs. rotated sessions.** Compare matched workloads, starting
    revisions, model settings, budgets and runner versions. Track hypotheses
    per hour, context costs, recovery errors and independently reproduced gains.
    Line 3 alone cannot isolate the effect of session rotation.
-7. **Lightweight mutation & event-hit thresholds.** Add fixed-seed business
+8. **Lightweight mutation & event-hit thresholds.** Add fixed-seed business
    event-hit thresholds (separating independent trigger condition, action, and
    state assertion) to fuzzers, and benchmark a small set of core behavioral
    anchors plus mechanical diff-level mutations against historical gaps

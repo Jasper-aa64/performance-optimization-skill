@@ -60,6 +60,12 @@ class RenderTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertFalse(out.exists())
 
+    def test_custom_height(self):
+        result, out = self.render("--height", "700")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        svg = out.read_text(encoding="utf-8")
+        self.assertIn('viewBox="0 0 1040 700"', svg)
+
 
 if __name__ == "__main__":
     unittest.main()
