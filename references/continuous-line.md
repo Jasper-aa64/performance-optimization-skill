@@ -139,6 +139,12 @@ or skip exact-tree correctness checks. Final comparisons always use fresh data.
   [C/D probes](floors.md#when-to-measure-them-in-a-continuous-line) on demand.
   Match profiling to the timed region (e.g. Callgrind `--collect-atstart=no`
   with `--toggle-collect` on the timed function) or report any boundary mismatch.
+- Before spending timing budget (`screen` / `confirm`), dry-run all mutation
+  rules against the candidate tree (no compilation; classify stale/broken rules
+  as `INFRA` so fixing them does not waste confirmation runs or count as a miss).
+  Optionally compare `nm -C` / `objdump -dC` on hot call sites between baseline
+  and candidate binaries as a diagnostic hint for accidental outline regressions
+  (measured data still decides).
 - After confirmation, run [the required checks](decision-rule.md#which-check-runs-when)
   on the exact tree to be landed.
 - Results of candidates screened against the previous version are stale once

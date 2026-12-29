@@ -28,3 +28,10 @@ measurement and enforcement mechanisms.
    revisions, model settings, budgets and runner versions. Track hypotheses
    per hour, context costs, recovery errors and independently reproduced gains.
    Line 3 alone cannot isolate the effect of session rotation.
+7. **Lightweight mutation & event-hit thresholds.** Add fixed-seed business
+   event-hit thresholds (separating independent trigger condition, action, and
+   state assertion) to fuzzers, and benchmark a small set of core behavioral
+   anchors plus mechanical diff-level mutations against historical gaps
+   (e.g. H4/H5/H8/H19) before retiring full static mutation lists. Also ensure
+   standalone mutation scripts never misclassify infrastructure/timeout exits
+   as killed mutants.
