@@ -35,17 +35,15 @@ narrows with the square root of the number of rounds.
 | Screening | mean difference points the right way | 6 rounds |
 | Confirmation | interval lies wholly on the faster side of 0 | rounds fixed from the A/A sd and the declared effect size |
 | Guard, tails included | fails when its whole interval exceeds tolerance on the worse side | independently sized pairs during confirmation |
-| Second workload | its interval is not wholly beyond its tolerance on the worse side | calibrate for its own tolerance and noise |
 
 - Screening may be loose. A useless candidate costs one confirmation; a real one
   that is screened out is lost. Landing is decided on fresh data, so a loose
   screen does not weaken it.
-- Name the target workloads before screening. At most one variant per hypothesis
-  enters confirmation, the best-screened one: confirming several variants gives
-  one idea several chances to land by luck.
-- A tolerance is the one the contract gives that guard, and 0 when it names none
-  for a second workload. A guard read as a single value, such as peak memory, is
-  compared with its tolerance directly.
+- Confirm only the best-screened variant per hypothesis. Confirming several
+  gives one idea several chances to land by luck.
+- Declare each guard's tolerance. Use zero as the starting point for a
+  non-target workload. Compare single values such as peak memory directly
+  with their tolerance.
 - Declare the smallest detectable effect for each resolution before any
   candidate data. It sets power and sample size only. Landing still uses the
   contracted interval rule.
@@ -66,11 +64,23 @@ narrows with the square root of the number of rounds.
 - Dropping the slowest 0.1% before averaging rarely helps. Noise usually moves a
   whole run, and pairing and more rounds address that. Check on A/A data before
   choosing such a metric, never after seeing a candidate.
-- A landing smaller than the measured layout spread is reported as faster for
-  this binary, not attributed to the source change. The layout spread is how far
-  the time moves between builds of the same source that differ only in code
-  placement, such as link order or padding; more runs of one binary do not
-  reduce it.
+
+## Workload targets and guards
+
+Before screening, declare which cells must improve under one of two rules.
+Use the same cells for screening and fresh confirmation.
+
+- **All targets.** For a general change, every target cell must screen faster
+  and confirm with its interval wholly on the faster side of zero.
+- **Target subset plus guards.** For a change specific to a workload feature
+  (e.g. frequent cancellations), name the subset and explain why it benefits.
+  Apply the same speed rule to every cell in it. All remaining cells must pass
+  their predeclared guards. A passing guard can still hide a small regression.
+
+Never select targets from results. Trying different subsets across hypotheses
+creates multiple chances to win. Report every confirmation in Core. For a
+line-wide claim, predeclare the [adjustment](#several-intervals-in-one-decision)
+across all hypothesis and subset choices.
 
 ## Fast and Fine resolution
 
@@ -118,6 +128,15 @@ Write down before screening which intervals it reads and how they combine.
   together 64% of the time. Plan extra rounds (3.2 in place of 2.8 gives each of
   two 90%, about 80% together). A second confirmation attempt would create
   another chance at a false landing.
+
+## Code layout variation
+
+Layout spread measures how much timing changes across builds of the same
+source with different code placement (e.g. link order or padding). A/A pairs
+at one layout cannot estimate it. When gains approach that spread, limit Core
+claims to the measured binaries. More pairs at one layout cannot isolate the
+source effect. For attribution, use Paper/Audit with multiple independently
+randomized layouts of both arms.
 
 ## Order candidates by how they save time
 

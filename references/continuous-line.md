@@ -17,23 +17,29 @@ reference it by path from `state.json`. Record the following.
 - allowed changes, and what stays frozen: data layout, threads and cores,
   workload parameters, the build configuration and host state recorded in the
   contract, the timing boundary;
-- the screening rule, target cells, guard tolerances and
+- the screening rule, [all targets or a feature-specific subset](decision-rule.md#workload-targets-and-guards),
+  guard tolerances for the remaining cells and other metrics, and the
   [confirmation plan](decision-rule.md#fast-and-fine-resolution), including
-  any deterministic tier selection and calibration rule;
+  any deterministic tier selection and calibration rule. If subsets vary by
+  hypothesis, freeze the selection criteria at opening and record each subset
+  and its rationale before screening.
 - the [change-triggered checks](decision-rule.md#which-check-runs-when),
   the final comparison and its sample size;
-- the stop rule: budget spent, N consecutive candidates without a landing, or
+- the stop rule: budget spent, N consecutive hypotheses without a landing, or
   the landed version within an agreed distance of the larger floor
   ([two floors](floors.md)), whichever comes first. Only enable a floor stop when the
   design keeps layout, bytes touched and cores fixed and the probe assumptions
   hold on the current version. Otherwise use budget and N alone.
-  N counts hypotheses: variants of one idea
-  screened together count once. Say whether the candidate cap counts
-  hypotheses or patches, and size the cap and N against the cost of one
-  candidate on this host, so that as far as can be foreseen the budget, not a
-  count, ends the line. State what share of the candidate budget N, and the cap,
-  would spend if every candidate failed at screening: a small share means the
-  count will end the line first.
+  Variants screened together count once toward N. Specify whether the cap
+  counts hypotheses or patches.
+
+At opening, estimate the share of the candidate budget consumed at N and
+at the cap, both for screen-only misses and for the expected mix of screens
+and confirmations. On an already optimized baseline, size both counts to
+allow several distinct approaches even when local edits fail cheaply.
+If gains approach [layout variation](decision-rule.md#code-layout-variation),
+use the remaining attempts for data structure or algorithm changes, or opt
+into Paper/Audit for layout testing. Keep counting every valid miss.
 
 The signed contract overrides the default stop rules here and in `SKILL.md` when
 it names each difference before the first candidate. A difference it does not
@@ -131,6 +137,8 @@ or skip exact-tree correctness checks. Final comparisons always use fresh data.
   version. The original appears again only in the final re-measure.
 - Refresh hotspot evidence after each landing. Use callgrind and
   [C/D probes](floors.md#when-to-measure-them-in-a-continuous-line) on demand.
+  Match profiling to the timed region (e.g. Callgrind `--collect-atstart=no`
+  with `--toggle-collect` on the timed function) or report any boundary mismatch.
 - After confirmation, run [the required checks](decision-rule.md#which-check-runs-when)
   on the exact tree to be landed.
 - Results of candidates screened against the previous version are stale once

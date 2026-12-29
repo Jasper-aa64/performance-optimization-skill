@@ -12,14 +12,19 @@ measurement and enforcement mechanisms.
    Roofline, TMA and on-demand probes.
 3. [Low-latency checks](references/low-latency.md) for pacing, cold caches,
    code size, slow paths, tails and cross-core handoff.
+4. Line 4 stopped after eight misses at 470/2,760 runs (17%). H3 and H8
+   each passed on only one sparse target. [Predeclare targets and guards](references/decision-rule.md#workload-targets-and-guards),
+   [size N for exploration](references/continuous-line.md#opening-authorization)
+   and flag profiles that include setup or post-timer checks.
 
 ## Open research
 
-4. **Code layout and line-wide inference** (tracked in `promotion-gate-audit`).
+5. **Code layout and line-wide inference** (tracked in `promotion-gate-audit`).
    Quantify layout-induced bias across randomized builds of both arms and
    model false landings over adaptive lines. Paper/Audit mode requires a plan
-   for both. The routine gate makes no line-wide guarantee.
-5. **Continuous vs. rotated sessions.** Compare matched workloads, starting
+   for both. The routine gate makes no line-wide guarantee. Line 4's A/A
+   pairs cannot estimate [layout spread](references/decision-rule.md#code-layout-variation).
+6. **Continuous vs. rotated sessions.** Compare matched workloads, starting
    revisions, model settings, budgets and runner versions. Track hypotheses
    per hour, context costs, recovery errors and independently reproduced gains.
    Line 3 alone cannot isolate the effect of session rotation.
