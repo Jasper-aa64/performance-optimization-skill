@@ -34,8 +34,8 @@ narrows with the square root of the number of rounds.
 | Entry acceptance | A/A interval contains 0; a deliberate slowdown of the declared effect size is detected | same number of rounds as a confirmation |
 | Screening | mean difference points the right way | 6 rounds |
 | Confirmation | interval lies wholly on the faster side of 0 | rounds fixed from the A/A sd and the declared effect size |
-| Guard, tails included | fails only when its whole interval is beyond its tolerance on the worse side | same runs |
-| Second workload | its interval is not wholly beyond its tolerance on the worse side | 6 rounds |
+| Guard, tails included | fails when its whole interval exceeds tolerance on the worse side | independently sized pairs during confirmation |
+| Second workload | its interval is not wholly beyond its tolerance on the worse side | calibrate for its own tolerance and noise |
 
 - Screening may be loose. A useless candidate costs one confirmation; a real one
   that is screened out is lost. Landing is decided on fresh data, so a loose
@@ -46,9 +46,9 @@ narrows with the square root of the number of rounds.
 - A tolerance is the one the contract gives that guard, and 0 when it names none
   for a second workload. A guard read as a single value, such as peak memory, is
   compared with its tolerance directly.
-- Declare, before the first candidate, the smallest effect the line wants to
-  detect. It sets the number of rounds and nothing else: it is not a landing
-  threshold.
+- Declare the smallest detectable effect for each resolution before any
+  candidate data. It sets power and sample size only. Landing still uses the
+  contracted interval rule.
 - Fix the number of rounds from that effect and the largest `sd` seen across the
   acceptance sessions, not the most favorable one: about
   `(2.8 * sd / effect)^2` to detect it 80% of the time, plus two or three when n
@@ -72,6 +72,33 @@ narrows with the square root of the number of rounds.
   placement, such as link order or padding; more runs of one binary do not
   reduce it.
 
+## Fast and Fine resolution
+
+One fixed resolution is sufficient. To use two, predeclare both detectable
+effects, the calibration formula and an exhaustive selection rule before
+screening. Calibrate each tier using the worst relevant A/A variability above.
+Verify sensitivity at each resolution with a known slowdown. Freeze both pair
+counts before the first screen.
+
+- **Fast** targets large structural gains when the predeclared rule qualifies
+  the hypothesis or its screen for the coarser resolution.
+- **Fine** targets small changes and covers every ambiguous case.
+
+Record the chosen tier and fixed pair count before the first fresh confirmation
+pair. Use only the hypothesis or independent screening evidence to choose.
+Do not pool stages, extend an inconclusive Fast run or retry a failed or
+unresolved Fast candidate at Fine resolution. A valid miss ends the candidate.
+
+Size each guard independently from its own variability and the regression
+it must detect beyond tolerance. Collect those pairs in the same session.
+A fast primary test never shortens the guard plan. Report uncertainty even
+when the guard does not veto a landing.
+
+Disclose the total confirmation count, including unsuccessful attempts.
+Cell-level corrections do not control false landings across a whole line.
+For Paper/Audit claims, predeclare the family of hypotheses and adjustment
+across confirmations, including any repeated looks.
+
 ## Several intervals in one decision
 
 A decision often reads m intervals, such as two inputs under two workloads.
@@ -89,9 +116,8 @@ Write down before screening which intervals it reads and how they combine.
   faster: keep 95%. Requiring all of them does not raise the chance of a false
   landing. Power multiplies instead: two independent workloads at 80% each pass
   together 64% of the time. Plan extra rounds (3.2 in place of 2.8 gives each of
-  two 90%, about 80% together), or authorize one rerun in the contract. A rerun is
-  judged on its own fresh data, and for a confirmation it is a second chance at
-  a false landing, so say so in the report.
+  two 90%, about 80% together). A second confirmation attempt would create
+  another chance at a false landing.
 
 ## Order candidates by how they save time
 
@@ -120,7 +146,8 @@ Before opening a line, make a check mode of the harness that
 - counts anything dropped, and fails when it is not zero;
 - checks the path that is timed. After the timer stops, the timed run computes a
   checksum of its final state, which must be equal across the checked run and
-  every arm. Otherwise the check may cover code the timer never ran;
+  every arm. Transient errors can cancel before the final hash, so keep
+  the ordered output and intermediate checks too;
 - is run on the original several times first, to learn which outputs are
   deterministic.
 
@@ -133,8 +160,8 @@ a lost update, a wrong boundary or a reordered accumulation:
   a stale mutation fails the check until it is ported;
 - one further fault, such as an out-of-bounds read, is caught by the sanitizer
   build, which shows that the sanitizers are on;
-- the set runs again for each landing, in the tiers below, because the landed
-  patch may have moved the code a mutation targets;
+- rerun the relevant checks whenever a patch changes the code or behavior
+  they cover, according to the table below;
 - a mutant that does not compile, or a run that broke for a reason of its own, is
   reported separately and never counted as caught.
 
@@ -142,33 +169,38 @@ Rerun the check on versions that landed under a weaker one: they are not exempt.
 
 ## Which check runs when
 
-In a continuous line, cheap checks run early and often; expensive ones run once,
-on the tree that matters.
-
-| Gate | Checks |
+| Trigger | Required checks |
 |---|---|
-| Before any timing | build, unit tests, replay or output check |
-| After `confirm` passes, before `land` | sanitizers once, on the exact tree to be landed; then the mutation tier |
-| Every 3rd landing, and before the final re-measure | the full mutation suite, uncached |
+| Opening | Full mutation suite against the passing baseline, including a sanitizer positive control. |
+| Before timing each candidate | Build, unit tests, applicable fuzz cases and replay with the output oracle. Check the post-timer hash on every measured arm. |
+| Ordinary edit after confirmation, before landing | Check all mutation rules for applicability and run mutants for affected invariants, including indirect callers and shared state. |
+| Oracle, harness, representation or invariant change | Run the full affected mutation suite. Re-accept any changed measurement entry before using its results. |
+| Final acceptance and pre-merge | Full uncached correctness, sanitizer and mutation suites on the exact tree. |
 
-- Sanitizers say nothing about speed, so running them on a candidate that then
-  fails its screen or confirmation is wasted. They keep their veto: a report ends
-  the candidate however fast it is, and the repaired patch is a new candidate
-  with fresh timing. If the tree changes after they ran, they run again.
-- The mutation tier of one landing is a dry check that every rule still applies
-  to the code (0 stale), then the mutants of the files the patch modified plus a
-  fixed set for the core invariants. Name that set in the contract.
-- The full suite catches what the tier missed. When it fails, the landings since
-  the last full run are in doubt too: check each again with the repaired check.
-- Do not store a `PASS` to skip a later run. Moving the sanitizers should remove
-  most duplicates. If some persist, a stored result is safe only when its key
-  covers every input: all source and test data, new untracked files included,
-  the toolchain, flags, environment and the check scripts. Landing and checkpoint
-  gates run uncached regardless.
-- For a larger suite, compile all mutants into one build (mutant schemata, for
-  example under `-DENABLE_MUTANTS`) and select one at run time, so that the suite
-  costs one build instead of one per mutant. With no mutant selected that build
-  must pass, and the macro must be absent from every timed build.
+Apply the strongest matching coverage. Changes to frozen checks or the
+measurement boundary require separate authorization. Never relax the oracle
+for a candidate. Port stale rules and recheck all affected prior landings
+when a missed fault or weakened check is discovered.
+
+**Sanitizers.** Run once after confirmation on the exact tree before landing.
+Use a quick representative subset only for edits with no memory, arithmetic,
+parsing or concurrency risk. Consider indirect effects too.
+
+- Indexing arithmetic, integer overflow, parsing, raw buffers, aliasing,
+  alignment or lifetime changes require full representative replay (a full
+  day for day-based workloads), ASan/UBSan or equivalents, and targeted
+  boundary tests for behavior the tools cannot detect.
+- Concurrent code requires concurrent tests and a separate TSan build or
+  equivalent, including changes to synchronization, ordering or handoff.
+  Run the full representative replay and exercise real threads under load.
+  This applies in every mode.
+
+A sanitizer report blocks landing. A repair is a new candidate requiring
+fresh confirmation. Never cache a landing or final correctness verdict.
+
+For larger suites, compile mutants into one build under a macro such as
+`-DENABLE_MUTANTS` and select one at runtime. The build must pass with no
+mutant selected. Keep the macro out of every timed build.
 
 ## Stacked candidates
 

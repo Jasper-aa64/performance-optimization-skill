@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Keep the state of a continuous line small enough to re-read after a compact.
+"""Persist and inspect continuous-line recovery state and evidence.
 
 A reference helper for a project's runner, standard library only. It manages two
 files in the line's directory, described in ``references/continuous-line.md``:
 
-``state.json``    where the line is now; rewritten atomically, under 2 KB
+``state.json``    where the line is now; rewritten atomically
 ``ledger.jsonl``  everything that happened; one JSON object per line, append-only
 
 It also formats the runner's PASS / FAIL / INFRA summaries. It runs no step and
@@ -25,7 +25,7 @@ import sys
 STATE_NAME = "state.json"
 LEDGER_NAME = "ledger.jsonl"
 
-STATE_LIMIT = 2048  # bytes; the file stays below this
+STATE_LIMIT = 2048  # Legacy import for existing adapters. No longer enforced.
 FIND_LINES = 10
 FIND_WIDTH = 300
 PASS_LIMIT = 300
@@ -48,12 +48,8 @@ def read_state(directory: Path) -> dict:
 
 
 def write_state(directory: Path, state: dict) -> None:
-    """Replace the state atomically; an oversized state leaves the old one alone."""
+    """Serialize before atomically replacing the previous state."""
     data = (json.dumps(state, ensure_ascii=False, allow_nan=False, indent=1) + "\n").encode("utf-8")
-    if len(data) >= STATE_LIMIT:
-        raise ValueError(
-            f"state is {len(data)} bytes, limit is below {STATE_LIMIT}: move detail to {LEDGER_NAME}"
-        )
     directory.mkdir(parents=True, exist_ok=True)
     temporary = directory / (STATE_NAME + ".tmp")
     with temporary.open("wb") as handle:
@@ -120,21 +116,22 @@ def matches(event: dict, term: str) -> bool:
     return term.casefold() in json.dumps(event, ensure_ascii=False).casefold()
 
 
-def find_lines(directory: Path, terms: list[str]) -> list[str]:
-    """Newest matches, oldest first, never more than FIND_LINES lines in total."""
+def find_lines(directory: Path, terms: list[str], limit: int | None = None) -> list[str]:
+    """Default to a compact summary. An explicit limit counts records, zero returns all."""
+    if limit is not None and limit < 0:
+        raise ValueError("limit must be non-negative")
     events, unreadable = read_events(directory)
-    lines = [
-        clip(json.dumps(event, ensure_ascii=False), FIND_WIDTH)
-        for event in events
-        if all(matches(event, term) for term in terms)
-    ]
+    found = [event for event in events if all(matches(event, term) for term in terms)]
     notes = [f"[{unreadable} unreadable line(s) in {LEDGER_NAME}]"] if unreadable else []
+    if limit is not None:
+        selected = found[-limit:] if limit else found
+        return notes + [json.dumps(event, ensure_ascii=False) for event in selected]
+
     room = FIND_LINES - len(notes)
-    if len(lines) > room:
+    if len(found) > room:
         room -= 1
-        notes.append(f"[{len(lines) - room} older matches not shown; add a term]")
-        lines = lines[-room:]
-    return notes + lines
+        notes.append(f"[{len(found) - room} older matches not shown; add a term or use --limit 0]")
+    return notes + [clip(json.dumps(event, ensure_ascii=False), FIND_WIDTH) for event in found[-room:]]
 
 
 def clip(text: str, limit: int) -> str:
@@ -188,7 +185,8 @@ def main(argv: list[str] | None = None) -> int:
     command.add_argument("--unset", action="append", default=[], metavar="KEY")
     command = commands.add_parser("append", help="Append one record to ledger.jsonl.")
     command.add_argument("fields", nargs="+")
-    command = commands.add_parser("find", help=f"Print matching records, at most {FIND_LINES} lines.")
+    command = commands.add_parser("find", help=f"Print matching records (default summary: {FIND_LINES} lines).")
+    command.add_argument("--limit", type=int, help="Show the newest N full records, or 0 for all.")
     command.add_argument("terms", nargs="+", help="key=value or a substring; all must match.")
     command = commands.add_parser("summary", help="Format a verdict; FAIL and INFRA read their log.")
     command.add_argument("verdict", choices=EXIT_CODES)
@@ -204,7 +202,7 @@ def main(argv: list[str] | None = None) -> int:
     elif args.command == "append":
         append_event(args.dir, parse_fields(args.fields))
     elif args.command == "find":
-        print("\n".join(find_lines(args.dir, args.terms) or ["no match"]))
+        print("\n".join(find_lines(args.dir, args.terms, args.limit) or ["no match"]))
     else:
         detail = args.detail
         if args.verdict != "PASS" and args.log and not detail:

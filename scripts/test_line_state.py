@@ -27,20 +27,17 @@ class StateTests(TempDirCase):
         self.assertEqual(line_state.read_state(self.dir), {"stage": "confirm"})
         self.assertEqual([path.name for path in self.dir.iterdir()], ["state.json"])
 
-    def test_oversized_state_is_refused_and_old_state_kept(self):
+    def test_invalid_update_preserves_previous_state(self):
         line_state.write_state(self.dir, {"stage": "screen"})
         with self.assertRaises(ValueError):
-            line_state.update_state(self.dir, {"notes": "x" * line_state.STATE_LIMIT})
+            line_state.update_state(self.dir, {"estimate": float("nan")})
         self.assertEqual(line_state.read_state(self.dir), {"stage": "screen"})
 
-    def test_limit_is_in_bytes_and_exclusive(self):
-        overhead = len(b'{\n "n": ""\n}\n')
-        with self.assertRaises(ValueError):
-            line_state.write_state(self.dir, {"n": "x" * (2048 - overhead)})
-        with self.assertRaises(ValueError):
-            line_state.write_state(self.dir, {"n": "中" * 700})
-        line_state.write_state(self.dir, {"n": "x" * (2047 - overhead)})
-        self.assertEqual((self.dir / "state.json").stat().st_size, 2047)
+    def test_large_state_round_trips_and_can_be_updated(self):
+        state = {"notes": "中" * (line_state.STATE_LIMIT + 1)}
+        line_state.write_state(self.dir, state)
+        line_state.update_state(self.dir, {"stage": "confirm"})
+        self.assertEqual(line_state.read_state(self.dir), {**state, "stage": "confirm"})
 
     def test_missing_or_broken_state_is_an_error(self):
         with self.assertRaises(OSError):
@@ -88,7 +85,7 @@ class LedgerTests(TempDirCase):
         self.assertEqual(len(line_state.find_lines(self.dir, ["landed=true"])), 1)
         self.assertEqual(line_state.find_lines(self.dir, ["missing=1"]), [])
 
-    def test_find_never_exceeds_ten_lines(self):
+    def test_default_find_summarizes_in_ten_lines(self):
         for index in range(10):
             line_state.append_event(self.dir, {"id": f"c{index:02d}"})
         self.assertEqual(len(line_state.find_lines(self.dir, ["id"])), 10)
@@ -155,6 +152,17 @@ class CommandLineTests(TempDirCase):
         self.assertEqual(self.run_cli("append", "id=c01", "card=none").returncode, 0)
         self.assertIn('"c01"', self.run_cli("find", "card=none").stdout)
         self.assertEqual(self.run_cli("find", "card=other").stdout.strip(), "no match")
+
+    def test_find_limit_returns_full_records_in_order(self):
+        for index in range(12):
+            line_state.append_event(self.dir, {"id": index, "notes": "x" * 500})
+        for limit, expected in ((0, range(12)), (1, [11]), (3, [9, 10, 11])):
+            result = self.run_cli("find", "--limit", str(limit), "notes")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            records = [json.loads(line) for line in result.stdout.splitlines()]
+            self.assertEqual([row["id"] for row in records], list(expected))
+            self.assertEqual(records[-1]["notes"], "x" * 500)
+        self.assertEqual(self.run_cli("find", "notes", "--limit", "-1").returncode, 2)
 
     def test_summary_exit_codes_and_log_reading(self):
         log = self.dir / "build.log"

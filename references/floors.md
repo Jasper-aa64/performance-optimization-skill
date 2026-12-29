@@ -1,10 +1,8 @@
 # Two floors
 
-Two variants of the program, measured with the same accepted measurement entry
-as the real one, show how much of the time is computation and how much is
-waiting for data. They need no hardware counters, so on a machine without a PMU
-they stand in for the IPC and miss-rate readings, and in a continuous line they
-give the stop rule a distance to measure.
+Use the compute probe `C` and data probe `D` on demand when counters are
+unavailable or a diagnosis needs a controlled comparison. Both use the
+accepted measurement entry. Neither is a strict physical lower bound.
 
 ## Build them
 
@@ -35,19 +33,24 @@ measured twice cannot say how close the real version is.
 
 ## When to measure them in a continuous line
 
-Measure the floors of the baseline, then on demand rather than after every
-landing:
+No opening measurement is required. Measure only when it would change the
+next hypothesis, explain a loss or support a contracted floor-based stop.
+Interleave a short A/A of the same version to assess current noise. Changes
+in layout, bytes touched or cores invalidate earlier estimates. Always identify
+the version measured.
 
-- when they would decide which direction to try next;
-- when the consecutive misses reach N, before the line stops on them;
-- at a checkpoint, and before the stop rule's floor condition is allowed to fire.
+### Confounding and stopping
 
-Each time, add a short A/A of the real version in the same session, because its
-noise changes with its speed. A landing that changes the layout, the bytes
-touched or the cores marks the floors `stale` in the line's state, and a stale
-floor supports no conclusion. After any other landing they still belong to the
-version they were measured on: quote them with that version, never as the
-distance of the current one. Callgrind counts follow the same schedule.
+- Shrinking the working set can make branch history repeat. Easier prediction
+  can understate `C` even with unchanged trip counts. Compare branch outcomes
+  or vary the input sequence while keeping the data resident.
+- Removing computation can break address dependencies and increase memory-level
+  parallelism, understating `D`. Check the dependency chain and how many
+  loads can overlap.
+
+Disable floor-based stopping whenever either assumption is doubtful, the
+design can change, or the measurements are stale or imprecise. Use the
+budget and consecutive-miss rules instead.
 
 ## Read them
 
@@ -56,22 +59,13 @@ the noise from the A/A check:
 
 | Reading | Meaning |
 |---|---|
-| C well below T, D close to T | The time is waiting for data. Read the memory special `content/posts/low-latency-memory-latency-bandwidth.md` (`{#in-practice}`, and its sections on memory-level parallelism and prefetching; the perf special's `{#stat-ratios}` links to it too): how many independent loads one unit of work keeps in flight, and whether the next address waits for this load. |
-| C close to T, D well below T | The time is computation; memory work will not move it. |
-| T close to C + D | Computation and waiting take turns; overlapping them is the headroom. |
-| C + D well below T | Two readings. The time goes elsewhere (synchronization, the timing boundary, a rare path), or the computation in the real loop keeps fewer loads in flight than D had, so D understates the waiting (below). Rule out the first with the symptom table in `SKILL.md`; if none of it applies, treat the time as waiting for data. |
+| C well below T, D close to T | Investigate data movement, dependent loads and memory-level parallelism. |
+| C close to T, D well below T | Investigate computation and control flow. |
+| T close to C + D | Check whether computation and memory waits could overlap more. |
+| C + D well below T | Check synchronization, timing boundaries, rare paths and lost dependencies in the probes. |
 
-max(C, D) is a reference for the current design, not a bound on every design: a
-patch that changes the layout, the bytes touched or which core does the work can
-go below it, which is why the stop rule's floor condition is used only when the
-allowed changes keep the layout, bytes touched and cores. Removing the
-computation also lets the core keep more loads in flight, so D can understate
-the waiting inside the real program.
-
-A report that the time is close to a floor therefore names the design the
-floor was measured on - layout, bytes touched, which cores - and the allowed
-changes that could move it. The floors say how far the current design is from
-its reference, not that nothing is left to gain.
+Treat these as hypotheses. Report distances to `max(C, D)` only for the
+tested design and state which allowed changes could move the reference.
 
 ## Stage probes
 
