@@ -30,23 +30,22 @@ def parse_filter(value: str) -> tuple[str, str]:
     return key, expected
 
 
-def read_rows(path: Path, filters: list[tuple[str, str]], safe_only: bool) -> list[dict[str, str]]:
-    with path.open(newline="", encoding="utf-8-sig") as handle:
-        rows = list(csv.DictReader(handle, delimiter="\t"))
+def _legacy_safe(row: dict[str, str]) -> bool:
+    """Compatibility only for --safe-only and the old read_rows argument."""
+    return (row.get("status") == "PASS"
+            and row.get("lost", "0") in {"", "0"}
+            and row.get("unknown_pushes", "0") in {"", "0"})
 
-    selected: list[dict[str, str]] = []
-    for row in rows:
-        if any(row.get(key, "") != expected for key, expected in filters):
-            continue
-        if safe_only:
-            if row.get("status") != "PASS":
-                continue
-            if row.get("lost", "0") not in {"", "0"}:
-                continue
-            if row.get("unknown_pushes", "0") not in {"", "0"}:
-                continue
-        selected.append(row)
-    return selected
+
+def read_rows(path: Path, filters: list[tuple[str, str]], safe_only: bool = False) -> list[dict[str, str]]:
+    """Apply repeated exact column filters. Missing columns never match."""
+    with path.open(newline="", encoding="utf-8-sig") as handle:
+        rows = csv.DictReader(handle, delimiter="\t")
+        return [
+            row for row in rows
+            if all(row.get(key) == expected for key, expected in filters)
+            and (not safe_only or _legacy_safe(row))
+        ]
 
 
 def numeric(row: dict[str, str], column: str) -> float:
@@ -185,7 +184,8 @@ def render_chart(
 
     parts.append(svg_text((left + right) / 2, height - 48, x_title, size=20, color=TEXT, weight=500))
     parts.append(svg_text(38, (top + bottom) / 2, y_title, size=20, color=TEXT, rotate=-90, weight=500))
-    parts.append(svg_text(right, height - 27, footer, size=12, color="#9aa7b8", anchor="end"))
+    if footer:
+        parts.append(svg_text(right, height - 27, footer, size=12, color="#9aa7b8", anchor="end"))
     parts.append("</svg>")
 
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -197,16 +197,16 @@ def main() -> int:
     parser.add_argument("--input", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--filter", dest="filters", type=parse_filter, action="append", default=[])
-    parser.add_argument("--safe-only", action="store_true", help="Keep only PASS rows with lost=0 and unknown_pushes=0.")
+    parser.add_argument("--safe-only", action="store_true", help="Deprecated adapter filter. Prefer repeated --filter key=value.")
     parser.add_argument("--x-column", default="iter")
     parser.add_argument("--y-column", required=True)
     parser.add_argument("--label-column", default="notes")
     parser.add_argument("--labels", default="", help="Optional semicolon-separated point labels.")
     parser.add_argument("--title", required=True)
     parser.add_argument("--subtitle", required=True)
-    parser.add_argument("--x-title", default="迭代次数 (Iter)")
+    parser.add_argument("--x-title", default="Iteration")
     parser.add_argument("--y-title", required=True)
-    parser.add_argument("--footer", default="Linux gate · compare passed")
+    parser.add_argument("--footer", default="")
     parser.add_argument("--unit", default="")
     parser.add_argument("--remap-x", action="store_true", help="Render selected rows as 0..N-1.")
     parser.add_argument("--zero-min", action="store_true", help="Force Y axis to start at zero.")

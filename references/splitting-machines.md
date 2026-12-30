@@ -1,18 +1,17 @@
 # Splitting the work across machines
 
-Read this when no single machine can count, time and represent production. The
-split is by capability, not by brand: any two machines work as long as each job
-goes to one that can do it.
+Assign roles across the available hosts or replicas by capability.
+Use one machine for multiple roles when it satisfies their requirements.
 
 ## Give each job to a machine that can do it
 
 | Job | What it needs | What it answers |
 |---|---|---|
-| Output check | every machine used | whether they all run the same program |
-| Instruction count | any machine with callgrind; a VM is fine | whether a patch removed work, and where |
-| Timing | the quietest machine, usually physical | whether the patch is faster |
-| Hardware counters | a machine that exposes them | why the remaining time is spent |
-| System calls, wakeups, tail latency | the operating system that runs production | the parts a desktop cannot stand in for |
+| Behavior | contract oracle on every host | whether outputs meet the same requirements |
+| Work counts | compatible instrumentation, e.g. Callgrind | whether a change removes work |
+| Timing | representative environment with calibrated sensitivity | whether the target improves |
+| Hardware counters | validated events | possible mechanisms |
+| OS and tail behavior | representative runtime, kernel, load and placement | deployment-specific effects |
 
 Write the assignment into the contract before the first run, with the reason for
 each row. One machine may hold several rows. A job with no capable machine is
@@ -27,36 +26,26 @@ Two environment-specific guides go with this page. Read one only when it applies
 
 ## The loop
 
-1. Build the same source on each machine. Keep missing system headers in a
-   separate shim directory, never in the product code.
-2. Run the output check on each and compare the hashes. Different output means
-   the machines are not measuring the same program.
-3. Accept the timing entry: an A/A, and a deliberate slowdown of the declared
-   effect size.
-4. Use counts and counters to find a candidate, and write down what it saves.
-5. Screen and confirm it on the timing machine, in interleaved rounds, against
-   its exact parent build.
-6. Re-check the final version once on the machine closest to production.
-
-Never subtract or average times across machines. Compare the direction and the
-rough size; CPU and compiler change the nanoseconds. When a change helps on one
-machine only, report both numbers and say which machine resembles production. A
-clock read, for example, can be expensive on a VM and nearly free on a desktop.
+1. Record matched inputs, source, build or runtime manifests, dependencies
+   and any platform shims. Validate behavior on each host.
+2. Accept the timing entry with A/A and a deliberate slowdown under the
+   [declared pairing design](decision-rule.md#pairing-strategy).
+3. Use diagnostic hosts to rank hypotheses. Screen and confirm the whole
+   candidate against the current landing in matching conditions.
+4. Verify on representative deployment resources. Report each host's
+   results. Pool only under a predeclared blocked analysis. Never assign
+   one version exclusively to a different host and attribute the gap to code.
 
 ## Before trusting a small difference
 
-- **Cost of the clock.** Time an empty interval and state it. It is inside every
-  reading. Differences are unaffected, percentages are not.
-- **New executables.** Give each arm several copies and run them unrecorded until
-  their readings agree, then rotate through them. A fixed number of warmup runs
-  is not always enough.
-- **Two modes.** If one build sometimes runs in a clearly slower mode, count
-  instructions in both modes before blaming the machine. More instructions means
-  the program took another path, often inside the allocator.
-- **Exact parent.** Compare a candidate with the build it was made from. A parent
-  that still contains a dropped patch hides a real gain or invents one.
-- **Retry after landings.** A small candidate can be masked by a larger cost
-  beside it. Screen it once more when that cost is gone, as a new candidate.
+- Measure clock overhead and variability against the timed interval.
+- If file placement or initialization is suspect, compare identical copies
+  and log addresses. Predeclare warmup, rotation and stop limits. Preserve
+  all observations including startup. Copies share one content identity.
+- For multiple timing modes compare instructions, allocator paths and host
+  traces before attributing the cause.
+- Check the actual landed base. Revisit a masked effect only with a changed
+  premise and a new candidate under the search contract.
 
 ## Worked example
 
@@ -64,8 +53,7 @@ The market-data-to-order path from the virtual-machine guide, with a VM for
 counting and a Windows desktop for timing and counters:
 
 - The counters showed about one L1 data miss and 0.02 mispredicted branches per
-  tick. The path was not waiting for data or guessing wrong, so every candidate
-  aimed at removing work: one lookup instead of several, one hash instead of one
+  tick. These observations led to candidates aimed at removing work, including one lookup instead of several, one hash instead of one
   per layer, fewer copies of the same string.
 - The clock interval alone was 26.7 ns of every reading.
 - One build ran at about 200 or 470 ns per tick depending on the process. The

@@ -20,37 +20,48 @@ The same holds for any spread of single rounds, such as requiring the 5th to
 95th percentile of the differences to stay below zero. That range describes one
 round. It does not narrow with more rounds.
 
+## Pairing strategy
+
+Freeze reset, warmup, randomized assignment, estimand, independent sampling
+unit and fixed sample count per cell. Validate A/A and sensitivity under the
+chosen design. Account for clustering and serial dependence.
+
+- Prefer randomized serial AB/BA for isolated resources or likely interference
+  through shared cache, bandwidth, power or frequency. Check carryover.
+- For common cloud jitter evaluate [Duet](literature.md#noise-and-sequential) [B4].
+  Synchronize starts on separate cores and swap placements. Verify lower
+  paired variance, symmetric interference and detection of known slowdowns.
+  Calibrate a ratio interval and independent replication for this design.
+  Do not transplant a serial difference test.
+- For services match replicas or cross over in blocks by traffic, machine
+  and time window. Account for shared load and clustered outcomes.
+- In noisy tuning, validated [TUNA-style](literature.md#noise-and-sequential) [B5]
+  stability screening or denoising may guide ranking under any design.
+  Preserve raw data, including adverse samples. Keep formal confirmation
+  unchanged. Never filter observations after seeing the result.
+
 ## What to use instead
 
-For each round take `d = candidate - baseline`, with the order inside the round
-randomized. Then
+For independent serial pairs with approximately normal differences or a
+validated large-sample approximation, randomize order in each round.
+Use `d = candidate - baseline`. For a lower-is-better metric, estimate
 
     interval = mean(d) +/- t(0.975, n-1) * sd(d) / sqrt(n)
 
-narrows with the square root of the number of rounds.
+At fixed variability the width falls roughly as `1/sqrt(n)`.
 
 | Stage | Rule | Starting point |
 |---|---|---|
-| Entry acceptance | A/A interval contains 0; a deliberate slowdown of the declared effect size is detected | same number of rounds as a confirmation |
+| Entry acceptance | A/A interval covers the null and a deliberate slowdown of the declared effect size is detected | same number of rounds as a confirmation |
 | Screening | mean difference points the right way | 6 rounds |
 | Confirmation | interval lies wholly on the faster side of 0 | rounds fixed from the A/A sd and the declared effect size |
 | Guard, tails included | fails when its whole interval exceeds tolerance on the worse side | independently sized pairs during confirmation |
 
-- Screening may be loose. A useless candidate costs one confirmation; a real one
-  that is screened out is lost. Landing is decided on fresh data, so a loose
-  screen does not weaken it.
-- Confirm only the best-screened variant per hypothesis. Confirming several
-  gives one idea several chances to land by luck.
-- Declare each guard's tolerance. Use zero as the starting point for a
-  non-target workload. Do **not** hardcode an automatic pass/fail cutoff for
-  peak memory / RSS by default: measure and report peak RSS on every run so real
-  space-time tradeoffs remain visible for review, and set a hard memory ceiling
-  only when the project explicitly names a budget (with headroom well above OS
-  page granularity). *Anti-example:* in `szse-orderbook` Line 4b, tightening the
-  RSS guard to strict `cand <= base` (`0%` tolerance) killed 12 of 17 failed
-  candidates on `+2 KB` to `+8 KB` (`+0.001%` to `+0.0039%`, 1-2 Windows 4 KB
-  pages of allocator jitter), including confirmed latency wins (`-0.18` to
-  `-0.50 ns`).
+- Declare guard tolerances for relevant resources or secondary workloads.
+  Report others without gating. For [memory](literature.md#guards-and-benchmarks)
+  consider a frozen baseline, the larger of a relative allowance and a byte
+  floor above page jitter, or a time-weighted measure for sustained use.
+  Enforce explicit capacity limits separately.
 - Declare the smallest detectable effect for each resolution before any
   candidate data. It sets power and sample size only. Landing still uses the
   contracted interval rule.
@@ -59,8 +70,8 @@ narrows with the square root of the number of rounds.
   `(2.8 * sd / effect)^2` to detect it 80% of the time, plus two or three when n
   is small. Do not add rounds because a result came close.
 - Report a rank-based estimate (Hodges-Lehmann) next to the mean. A large gap
-  between them means an outlier round; find its cause before reading the
-  interval.
+  between them warrants checking outliers and skew before interpreting
+  the interval.
 - If the project has an earlier contract, start from its decision rule. Replacing
   it needs a written reason and the owner's agreement; a new project or a tight
   schedule is not a reason to improvise a weaker one.
@@ -68,9 +79,22 @@ narrows with the square root of the number of rounds.
 - Report the interval next to the verdict, including for guards. A tail
   percentile with an interval of a microsecond cannot rule out a small
   regression; say so.
-- Dropping the slowest 0.1% before averaging rarely helps. Noise usually moves a
-  whole run, and pairing and more rounds address that. Check on A/A data before
-  choosing such a metric, never after seeing a candidate.
+- Choose any robust metric or trimming rule from calibration data before
+  evaluating candidates. Retain the full raw series.
+
+## Selection and confirmation
+
+A loose mean screen can rank many branches. Freeze the winner and exact
+artifacts before collecting fresh data. Confirm at most one variant per
+hypothesis. Under a true null, conditional on selection, a single valid
+independent one-sided 2.5% test still has about **2.5%** false positives
+for a continuous test at nominal size. The screen contributes no second test.
+
+**0.0625%** requires two independent formal confirmations of that same
+fixed null winner, both required to pass (`0.025 × 0.025`), independent
+also of screening. Replacing a loser, repeated looks or more winners create
+additional chances. Count all confirmations and plan line-wide control
+separately. Fresh samples cannot remove persistent workload or layout bias.
 
 ## Workload targets and guards
 
@@ -78,9 +102,9 @@ Before screening, declare which cells must improve under one of two rules.
 Use the same cells for screening and fresh confirmation.
 
 - **All targets.** For a general change, every target cell must screen faster
-  and confirm with its interval wholly on the faster side of zero.
+  and confirm with its interval wholly on the faster side of the null (zero difference or unit ratio).
 - **Target subset plus guards.** For a change specific to a workload feature
-  (e.g. frequent cancellations), name the subset and explain why it benefits.
+  (e.g. a high share of repeated inputs), name the subset and explain why it benefits.
   Apply the same speed rule to every cell in it. All remaining cells must pass
   their predeclared guards. A passing guard can still hide a small regression.
 
@@ -116,6 +140,37 @@ Cell-level corrections do not control false landings across a whole line.
 For Paper/Audit claims, predeclare the family of hypotheses and adjustment
 across confirmations, including any repeated looks.
 
+Core uses fixed pairs. Never treat opening A/A variance as a future bound
+([sequential inference](literature.md#noise-and-sequential)).
+Restrict sequential e-values, confidence sequences and online error spending
+to Paper/Audit. Justify validity after selection and under variance drift,
+including any retries. A noise probe cannot supply those guarantees.
+For the risk of *any* false landing use familywise error control (FWER).
+e-LOND controls the false discovery rate, a different target.
+
+## Host noise
+
+Before scoring wins or misses, compare paired SD at fixed stage boundaries
+with a positive, predeclared cell threshold in the same units. Configure
+the diagnostic count and reserve. One reference policy uses
+`3 × max(A/A SD, timer resolution)` and two diagnostic pairs.
+These are engineering choices, without a universal error guarantee.
+
+- Below threshold proceed. At equality or above, collect fresh same-baseline
+  A/A differences with matched reset, placement and cell. Exclude diagnostics
+  from the estimate. Missing or invalid inputs block scoring.
+- If any absolute diagnostic difference falls below threshold, retain
+  the original rule and flag possible candidate variability.
+- If all spike, record `INFRA / HOST_NOISY`. Invalidate the stage, charge
+  all attempts, preserve data and leave misses unchanged. Resume only after
+  A/A recovery under the retry policy. A wide interval alone buys no retry.
+
+In [decision_check.py](../scripts/decision_check.py), pass the calibrated
+threshold, observed SD and signed diagnostic differences in metric units to
+`classify_host_noise`. An incomplete diagnostic series returns `TRIGGERED`
+after an alert. `INVALID_INPUT` blocks the decision. `OK` permits normal
+scoring only. The runner verifies that the baseline and conditions matched.
+
 ## Several intervals in one decision
 
 A decision often reads m intervals, such as two inputs under two workloads.
@@ -133,126 +188,170 @@ Write down before screening which intervals it reads and how they combine.
   faster: keep 95%. Requiring all of them does not raise the chance of a false
   landing. Power multiplies instead: two independent workloads at 80% each pass
   together 64% of the time. Plan extra rounds (3.2 in place of 2.8 gives each of
-  two 90%, about 80% together). A second confirmation attempt would create
-  another chance at a false landing.
+  two 90%, about 80% together). Retrying a failed confirmation and accepting
+  either success creates another chance at a false landing.
 
 ## Code layout variation
 
-Layout spread measures how much timing changes across builds of the same
-source with different code placement (e.g. link order or padding). A/A pairs
+[Layout spread](literature.md#measurement-and-layout) measures timing variation
+across builds of the same source with different code placement (e.g. link order
+or padding). A/A pairs
 at one layout cannot estimate it. When gains approach that spread, limit Core
 claims to the measured binaries. More pairs at one layout cannot isolate the
 source effect. For attribution, use Paper/Audit with multiple independently
-randomized layouts of both arms.
+randomized layouts of both arms. Count identical executable SHA-256 values
+as one build, even across rebuilds. Keep the run records and costs. Distinct
+hashes alone cannot establish independent layouts (metadata can differ).
+
+## Build and layout optimization
+
+| Phase | Fresh comparison | Interpretation |
+|---|---|---|
+| A | `S0+B0 -> S1+B0` | Change source logic. Freeze compiler, flags, linkage, profile inputs and target build. Record actual layout drift. |
+| B | `S1+B0 -> S1+B1` | Freeze accepted logic. Vary only authorized annotations, build or layout strategy. |
+| End to end | `S0+B0 -> S1+B1` | Independently measure total gain on representative inputs. Do not add stage percentages. |
+
+Keep each phase on the same landed chain. Confirm incremental candidates
+against its current tip. Reserve direct phase comparisons for phase claims.
+Log [layout evidence](evidence.md#layout-evidence) and recheck correctness,
+guards and deployment compatibility for each selected artifact.
+
+### code-layout-frontend
+
+- **Signal.** Frontend Bound, fetch latency or bandwidth pressure, I-cache
+  or iTLB misses, reduced decoded-stream buffer (DSB) delivery.
+- **Confirm.** Map hot addresses to disassembly. Compare code size, cold
+  blocks in hot paths, loop alignment and fetch boundaries.
+- **Exclude.** Check event validity, misprediction refetch and decoder
+  limits before attributing stalls to layout.
+- **Fix.** Try hot/cold hints or splitting, function/loop/jump alignment,
+  PGO, then [BOLT or Propeller](literature.md#build-and-layout-optimization).
+  Skip unsupported or already exhausted options. Adding `-falign-*` changes
+  the build and controls local alignment only. PGO may also change inlining
+  and vectorization. Attribute the gain to the build unless isolated.
+- **Verify.** Separate profile training from acceptance data. Confirm end
+  to end on fresh samples. Recheck frontend signals, size, other workloads
+  and regressions. A counter change alone cannot establish a speedup.
 
 ## Order candidates by how they save time
 
 Write down what the candidate saves before measuring it.
 
 - Less work - fewer lookups, allocations, conversions: rank by instructions
-  saved. Counts under callgrind repeat to a small fraction of a percent.
+  saved. Use Callgrind only after verifying proxy repeatability and relevance.
 - Less waiting - prefetch, cache-line ownership, locks, wakeups, system calls:
-  go straight to timing. These may execute more instructions and still be
+  prioritize the contracted timing screen. These may execute more instructions and still be
   faster, and callgrind models neither cache-line transfers between cores nor
   the kernel.
 
 Instruction counts rank and explain. They never land a candidate.
 
-## Compare what the program outputs, not how many outputs there are
+## Correctness routing
 
-A count of orders, rows or messages stays the same when their contents change.
-Before opening a line, make a check mode of the harness that
+Choose the observable contract before search. Exercise the actual timed path
+and compare results outside the timer when possible. Characterize baseline
+nondeterminism first. Combine applicable checks across risks.
 
-- fixes the random seed, and makes the workload reach the state the changes
-  touch (positions, several keys, oversized requests that get split);
-- hashes every field of every output in order;
-- compares accumulated state with a value computed independently;
-- compares extremes as well as final values. Moving work to a background batch
-  keeps the final value and loses the peaks inside a batch;
-- counts anything dropped, and fails when it is not zero;
-- checks the path that is timed. After the timer stops, the timed run computes a
-  checksum of its final state, which must be equal across the checked run and
-  every arm. Transient errors can cancel before the final hash, so keep
-  the ordered output and intermediate checks too;
-- is run on the original several times first, to learn which outputs are
-  deterministic.
+| Risk or toolchain | Evidence |
+|---|---|
+| Pure, bitwise or SIMD kernels | Boundary and differential tests, including alignment and remainder cases. Use Alive2 for supported local IR. |
+| Stateful behavior | Independent model, differential fuzzing, linked events and anchors below. |
+| C/C++ | Native and differential tests, applicable sanitizers and mutation tools. Prefer Mull for compatible Clang/LLVM builds. Use native equivalents with GCC/MSVC. |
+| Rust | Property and differential tests, Miri where applicable. Validate compatible IR separately. |
+| Concurrency | Ordering, safety and progress invariants, real multithreaded stress, separate race detection where supported. |
+| Floating point | Freeze absolute, relative or ULP bounds, rounding and special-value behavior. Test stability and compare against a trusted reference. |
 
-Show that it rejects deliberately broken builds. Keep a small set of behavioral
-mutations, at least one for each kind of error the allowed changes risk, such as
-a lost update, a wrong boundary or a reordered accumulation:
+## Stateful validation
 
-- the unbroken build passes first, or a rejection means nothing;
-- every mutation is caught. One that no longer applies to the code is stale, and
-  a stale mutation fails the check until it is ported;
-- one further fault, such as an out-of-bounds read, is caught by the sanitizer
-  build, which shows that the sanitizers are on;
-- rerun the relevant checks whenever a patch changes the code or behavior
-  they cover, according to the table below;
-- a mutant that does not compile, or a run that broke for a reason of its own, is
-  reported separately and never counted as caught.
+Use reproducible [differential fuzzing](literature.md#correctness-and-testing).
+Generate legal sequences on the same entity. For example, create a key,
+update it, then expire it and verify absence against the model. Freeze
+positive floors per critical event and seed. Count model preconditions,
+triggers and checked outcomes on linked sequences separately. Only complete
+sequences count. Inadequate generation or instrumentation is `INFRA`.
+A known wrong candidate outcome or missing required transition is `FAIL`.
 
-Rerun the check on versions that landed under a weaker one: they are not exempt.
+Compare contracted fields, order, drops, accumulated state and intermediate
+extrema as relevant. Counts alone miss changed content. A post-timer state
+digest can check deterministic arms but cannot detect transient errors.
+
+### Event coverage and mutations
+
+Default to a small set of behavioral anchors, one deliberate fault per risk
+(lost update, boundary error, reordering), plus a positive control for each
+required sanitizer. Avoid large static substitution lists. Before
+retiring existing checks, demonstrate coverage of their historical faults
+and obtain approval for the changed contract.
+
+Require a passing unmodified control. Count `KILLED` only when the intended
+check detects the injected fault. A surviving required anchor blocks landing.
+Stale rules, mutation build failures, timeouts and infrastructure errors are
+always `INFRA`, never `KILLED`, including in standalone scripts.
+
+## LLVM validation
+
+- **[Mull](literature.md#correctness-and-testing).** For compatible C/C++
+  Clang/LLVM builds use incremental mutation before landing. Rust's LLVM
+  backend does not imply native Mull support. Select mutations on
+  lines in the candidate's `git diff` against its actual base. Verify the
+  selection and review survivors for equivalent mutations. Keep checks on
+  indirect callers and shared state even when the diff misses them.
+- **[Alive2](literature.md#correctness-and-testing).** With compatible LLVM and supported operations, check bounded
+  IR refinement from original to candidate for local scalar, bitwise or SIMD
+  rewrites. Record input assumptions, loop unrolling bounds, overflow and
+  floating-point flags.
+  Check for newly introduced undefined behavior on defined inputs. Equivalence
+  needs both directions. Treat unsupported IR and timeouts as inconclusive.
+  Out-of-scope cases are also inconclusive. Retain applicable behavioral tests.
 
 ## Which check runs when
 
+Apply the strongest matching coverage. Freeze the required suite by risk.
+
 | Trigger | Required checks |
 |---|---|
-| Opening | Full mutation suite against the passing baseline, including a sanitizer positive control. |
-| Before timing each candidate | Build, unit tests, applicable fuzz cases and replay with the output oracle. Check the post-timer hash on every measured arm. |
-| Ordinary edit after confirmation, before landing | Check all mutation rules for applicability and run mutants for affected invariants, including indirect callers and shared state. |
-| Oracle, harness, representation or invariant change | Run the full affected mutation suite. Re-accept any changed measurement entry before using its results. |
-| Final acceptance and pre-merge | Full uncached correctness, sanitizer and mutation suites on the exact tree. |
+| Opening | Validate oracle, baseline controls, required anchors, applicable mutations and sanitizer controls. |
+| Before timing | Build or load the target, run unit and differential checks, required event floors and oracle. Dry-run applicable mutation rules to detect stale ones. Check each arm's contracted behavior. |
+| After confirmation, before landing | Test the exact tree uncached. Exercise affected anchors, mutations and risk checks including indirect callers and shared state. |
+| Oracle, harness, representation or invariant changes | Rerun the full affected suite. Re-accept a changed measurement entry before using results. |
+| Final acceptance and pre-merge | Run the entire applicable correctness, sanitizer and mutation plan uncached on the exact tree. |
 
-Apply the strongest matching coverage. Changes to frozen checks or the
-measurement boundary require separate authorization. Never relax the oracle
-for a candidate. Port stale rules and recheck all affected prior landings
-when a missed fault or weakened check is discovered.
+For memory, lifetime, overflow, parsing or alignment risks run representative
+inputs through ASan/UBSan or equivalents plus targeted boundary cases.
+Use the concurrency checks above for every synchronization or handoff change.
+Keep instrumented builds and mutant selection out of timing. Verify the
+unmodified control even if several mutants share an artifact.
 
-**Sanitizers.** Run once after confirmation on the exact tree before landing.
-Use a quick representative subset only for edits with no memory, arithmetic,
-parsing or concurrency risk. Consider indirect effects too.
-
-- Indexing arithmetic, integer overflow, parsing, raw buffers, aliasing,
-  alignment or lifetime changes require full representative replay (a full
-  day for day-based workloads), ASan/UBSan or equivalents, and targeted
-  boundary tests for behavior the tools cannot detect.
-- Concurrent code requires concurrent tests and a separate TSan build or
-  equivalent, including changes to synchronization, ordering or handoff.
-  Run the full representative replay and exercise real threads under load.
-  This applies in every mode.
-
-A sanitizer report blocks landing. A repair is a new candidate requiring
-fresh confirmation. Never cache a landing or final correctness verdict.
-
-For larger suites, compile mutants into one build under a macro such as
-`-DENABLE_MUTANTS` and select one at runtime. The build must pass with no
-mutant selected. Keep the macro out of every timed build.
+A sanitizer finding blocks landing. A repair gets a new ID and confirmation.
+Never weaken the oracle for a candidate. Obtain authorization to change frozen
+checks or timing boundaries. Port stale rules and recheck affected landings
+if a missed fault or weakened check is discovered.
 
 ## Stacked candidates
 
-Independent candidates can be measured as a chain, each against the one before
-it in the same rounds. When one link does not land, every later link was measured
-on a base that will not exist: rebuild it on the landed version and confirm it
-again with fresh data.
+Use parent comparisons only to guide exploration. To land a stack as one,
+assign a new ID and screen, confirm and verify the complete diff against
+the current landing. To land separate links, advance one at a time and
+refresh each remaining candidate on the new base. See [branch pool](continuous-line.md#branch-pool).
 
-## A tail percentile can be the machine
+## Tail diagnostics
 
-Run a fixed loop with no product code, of about the same length, on the same
-core. If its p99.9 sits the same distance above its median, that distance belongs
-to the host, typically the timer interrupt. A kernel ticking 1000 times a second
-interrupts about 1 in 1000 operations of one microsecond, which is exactly the
-p99.9 rank.
-
-This also makes the percentile move on its own. Faster code finishes the same
-number of operations sooner, fewer of them are interrupted, and p99.9 drops out
-of the interrupted group. Do not credit all of that drop to the code.
+A matched empty loop can reveal host jitter near the target quantile.
+It cannot identify a cause or quantify the host share of product latency.
+Check scheduler traces, interrupts, load and changes in event counts.
+A shorter run can shift the fraction of interrupted operations across
+a percentile boundary. Preserve the measured effect and qualify attribution.
 
 ## Worked example
+
+A project might gate memory at `max(5% of baseline RSS, 1 MiB)` or target
+frequent cancellations while guarding other workloads. These are example
+contract choices.
 
 Continuing the trading path of [working on a virtual machine](virtual-machine.md):
 
 - The old threshold was the largest of four A/A differences: -112, +141, +18 and
-  -9 ns gave 140 ns. A candidate that won 8 of 8 rounds by 124 +/- 22 ns was
+  -9 ns gave a rounded threshold of 140 ns. A candidate that won 8 of 8 rounds by 124 +/- 22 ns was
   rejected.
 - Under the rule above, 32 fresh rounds gave 133 +/- 18 ns, 32 of 32. It landed.
 - The content check then failed two versions that had already landed. Batched
@@ -261,4 +360,4 @@ Continuing the trading path of [working on a virtual machine](virtual-machine.md
   matched every time. Both were repaired before the line went on.
 - Four more candidates landed.
 - The path went from 972 to 560 ns. An empty loop on the same core had a median
-  of 0.8 us and a p99.9 of 5.5 us, so most of the remaining tail was the host.
+  of 0.8 us and a p99.9 of 5.5 us, which motivated a host-jitter investigation.

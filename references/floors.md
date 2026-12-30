@@ -4,6 +4,10 @@ Use the compute probe `C` and data probe `D` on demand when counters are
 unavailable or a diagnosis needs a controlled comparison. Both use the
 accepted measurement entry. Neither is a strict physical lower bound.
 
+Use only when compute and memory access can be separated while preserving
+the relevant work and dependencies. Skip these probes for inseparable paths,
+I/O or scheduling bottlenecks. Never require them to open or close a line.
+
 ## Build them
 
 - Compute floor: the same code path and the same work per item, with the data
@@ -12,7 +16,7 @@ accepted measurement entry. Neither is a strict physical lower bound.
   the table small enough to stay cached. A plain modulo by a small count can put
   two items of one unit on the same record; the later one then waits for the
   earlier one's store, a dependency the real program does not have, and the
-  floor comes out high. The output is wrong by construction; check only that
+  floor comes out high. Outputs may change, so verify that
   the work per item is unchanged: trip counts, calls, the path taken.
 - Data floor: the computation removed and the memory accesses kept: same
   addresses, same order, each loaded value folded into a checksum that is
@@ -22,14 +26,14 @@ accepted measurement entry. Neither is a strict physical lower bound.
   that the loads and stores remain.
 
 Build both from the version being measured, outside the candidate line, with the
-same flags, host, pinning and metric boundary. They are instruments: never
+same target configuration, placement and metric boundary. They are instruments: never
 candidates, never landed, never on the chart. Record how each was built, its
 build hash and its result; their runs count in the budget.
 
-Measure the real version and its two floors in the same session, interleaved;
-numbers from different sessions are not compared. Give each floor as many runs
-as the real version gets in that session and report its interval: a floor
-measured twice cannot say how close the real version is.
+If the probes are valid, compare them with the real version in matched
+blocks using the [chosen design](decision-rule.md#pairing-strategy).
+Calibrate enough replicates for each distance and report intervals.
+Do not combine unrelated sessions.
 
 ## When to measure them in a continuous line
 

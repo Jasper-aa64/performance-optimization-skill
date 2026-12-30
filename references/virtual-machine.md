@@ -1,33 +1,23 @@
 # Working on a virtual machine
 
-Read this when the development host is a VM or container host whose hardware
-counters are missing. Cache-miss rates, IPC and top-down analysis are then
-unavailable from `perf`, but most of the questions they answer can still be
-answered by combining three signals that do work: sampled time, counted
-instructions and traced system calls.
+Use this guide when a VM or container limits access to hardware events.
+The following Linux examples are conditional on tool availability. Samples,
+instruction counts and syscall traces provide partial diagnostic evidence.
 
 ## Find out what is missing
 
-Probe, do not assume. `systemd-detect-virt` names the hypervisor, then count
-one event that cannot be zero:
+On Linux, try `systemd-detect-virt` and probe a known workload.
 
 ```bash
 perf stat -e cycles,instructions,cache-misses,branch-misses -- <busy program>
 ```
 
-- `<not supported>` or 0 means unavailable, and `perf` still exits with 0.
-- Do not trust a raw event because it returns a number. Check it against a loop
-  with a known iteration count, at two lengths. On one VMware guest raw event
-  `0x3c` (cycles) returned a plausible value that was exactly elapsed time x the
-  nominal frequency, while every other raw event stayed 0: the hypervisor was
-  synthesizing it. Derived ratios would have looked real.
-- Without working events, top-down analysis is not possible. Say so; do not
-  approximate it from samples. The proper fixes are exposing the virtual PMU
-  (a hypervisor setting, the administrator's decision, usually with the guest
-  powered off) or a physical Linux machine with the same compiler and build.
-- A roofline needs floating-point operations and bandwidth. It suits numeric
-  kernels, not code made of hashing, lookups, branches and allocation, with or
-  without counters.
+- Unsupported events are unavailable even if the command succeeds. A zero
+  can be genuine. Check permissions, scheduling and a positive control.
+- Validate raw events at multiple known loop lengths. Reject implausible
+  scaling or synthesized counts. Without validated events, skip TMA and
+  hardware ratios. An administrator may expose a virtual PMU, or use a
+  capable host. Use Roofline only with meaningful work and bandwidth data.
 
 ## Signals that still work
 
@@ -37,12 +27,14 @@ perf stat -e cycles,instructions,cache-misses,branch-misses -- <busy program>
 | Instructions per function, exact call counts | `valgrind --tool=callgrind` | time, kernel work, contention between cores |
 | Simulated L1 and last-level misses | callgrind `--cache-sim=yes` | prefetching, out-of-order overlap, other cores |
 | System calls | `strace -f -c` | their cost: tracing slows every call, so use the counts only |
-| Real core frequency | a loop of known cycles, below | |
+| Frequency cross-check | calibrated dependency loop | clock changes during the actual workload |
 
 ### Count only the hot path
 
+Example cache geometry only. Replace it with target-specific values.
+
 ```bash
-valgrind --tool=callgrind --toggle-collect='<full demangled signature>' \
+valgrind --tool=callgrind --collect-atstart=no --toggle-collect='<full demangled signature>' \
   --cache-sim=yes --branch-sim=yes --I1=32768,8,64 --D1=32768,8,64 \
   --LL=1048576,16,64 --callgrind-out-file=cg.out ./prog
 callgrind_annotate cg.out
@@ -50,13 +42,12 @@ callgrind_annotate cg.out
 
 - `--toggle-collect` limits counting to the measured function and what it
   calls, so setup and the harness drop out. Match the metric boundary.
-- Take cache sizes from `lscpu`. Only two levels are simulated: set `LL` to the
-  L2 size to ask what leaves L2, or to the L3 size to ask what goes to memory.
-- Use fewer operations than the timing run; expect a slowdown of tens of times.
-  Divide by the number of operations, warmup included if it was counted.
+- Check cache geometry against the target. A two-level model cannot
+  reproduce all levels of a real hierarchy.
+- Bound instrumentation overhead and normalize over the work actually counted.
 - Run the correctness check on this run too, and run the same build twice to
   see how repeatable the count is.
-- An older valgrind cannot read DWARF 5. Build the instrumented copy with
+- If the installed Valgrind cannot read DWARF 5, build the instrumented copy with
   `-gdwarf-4`, or rely on the symbol table.
 
 ## Combine time and instructions
@@ -71,7 +62,7 @@ same boundary. For each function:
 | Around 1 or below | Time follows the instruction count | Remove work: fewer calls, shorter keys, cached results |
 | A few times 1, small function, simulated misses near 0 | Expensive instructions | Disassemble it: `lock`-prefixed instructions, `xchg`, `div`, fences |
 | A few times 1, simulated misses concentrated here | Waiting for data is the suspect | [The two floors](floors.md), or a layout change, then measure |
-| Tens or more, a handful of instructions | The function is a system-call wrapper; kernel entry is billed to it | `strace -c` for the count, the call chain for who asks |
+| Tens or more, a handful of instructions | Possible system-call wrapper or uncounted kernel work | `strace -c` for the count, the call chain for who asks |
 
 Read the ratio together with the function's share of time: a ratio of 5 on 1%
 of the time is worth at most that 1%.
@@ -80,13 +71,11 @@ Then check the whole path, to see whether it is waiting at all:
 
     effective IPC = instructions per operation / (time per operation x real frequency)
 
-The frequency `lscpu` prints may not be the one the core runs at. Measure it on
-the pinned core: time a billion iterations of `dec; jnz` (one cycle each on
-current Intel cores) and, as a cross-check, a chain of dependent `imul` (three
-cycles each). Use the result only when the two agree.
-
-This IPC is an estimate: the instructions are user-space only, and the two
-numbers come from different runs. It separates 0.5 from 2, not 2.0 from 2.2.
+Platform example only. On an Intel target one might assume a one-cycle
+`dec/jnz` loop and three cycles per dependent `imul`. Check the generated
+instructions, core model and actual throughput before using either. Guest
+descheduling, frequency changes and user-only counts from different runs
+can invalidate the estimate. Omit IPC when the assumptions fail.
 
 ## Traps in the simulated numbers
 
@@ -103,31 +92,18 @@ numbers come from different runs. It separates 0.5 from 2, not 2.0 from 2.2.
 
 ## Instruction counts below the timing noise
 
-Counts of a deterministic path repeat to a small fraction of a percent, while
-timing on a VM may not resolve 10%. So for a candidate whose timing effect is
-smaller than the noise, the count answers whether work was really removed, and
-
-    expected saving = instructions saved / (effective IPC x real frequency)
-
-says whether the timing result is the size it should be. This screens and
-explains candidates that remove work; it does not land them. Landing still needs
-the contract's timing confirmation, because fewer instructions can be slower.
+Check repeatability on the actual fixture. A lower count may explain a
+work-removal hypothesis below timing resolution. It cannot confirm a gain.
 
 ## Timing on a VM
 
-- Pin the hot thread to one core and start the process on the other cores, so
-  that lazily created threads inherit a mask without the hot core. Confirm with
-  `perf record -e sched:sched_switch -C <core>` that only the hot thread and
-  idle run there.
-- Interleave the arms and repeat the A/A check after each landing: the noise
-  shrinks as the code gets faster. Use it to check the entry and to choose the
-  number of rounds, not as the landing threshold
-  ([the decision rule](decision-rule.md)).
-- The far tail includes timer interrupts and the hypervisor taking the core
-  away. Run an empty loop on the same core to see how much of it is the host.
-- Kernel-heavy costs can be larger on a VM or an old kernel than on the
-  production host. State the environment next to any gain from removing system
-  calls.
+- Match worker placement and concurrency to the target. For a single hot
+  thread, consider pinning and inspect scheduling traces. For services
+  preserve replica topology and traffic.
+- Calibrate the [pairing design](decision-rule.md#pairing-strategy) and
+  check for drift after landings. Record steal time when available.
+- A matched empty loop can suggest host jitter. Correlate tail events with
+  traces before assigning causes. Scope kernel costs to the measured host.
 
 ## Adding a physical machine for timing
 
@@ -138,7 +114,9 @@ on a physical machine, even one with another operating system or CPU vendor:
 ## Worked example
 
 A market-data-to-order path in a C++ trading framework, on a VMware guest with
-no counters (nominal 2.0 GHz, measured 2.68 GHz):
+no validated hardware counters (nominal 2.0 GHz, estimated 2.68 GHz).
+Raw event `0x3c` tracked elapsed time times nominal frequency while other
+raw counts stayed zero, suggesting emulation. IPC below is approximate.
 
 | Version | Instructions per tick | Time per tick | Effective IPC |
 |---|---|---|---|
@@ -154,12 +132,12 @@ no counters (nominal 2.0 GHz, measured 2.68 GHz):
 - Third version: no function stood out. The highest ratios, 3 to 5, belonged to
   short functions with `lock`-prefixed instructions, about 5% of the time
   together. About 8 simulated L1 data misses per tick and fewer than one beyond
-  L2, with an IPC of 2.2, say the path is not waiting for data; what is left is
+  L2, with an IPC of 2.2, suggested investigating
   instructions spread over many string-keyed lookups. The simulator also showed
   114 instruction-cache misses per tick. Whether those cost anything is a
   front-end question, and it stays open until real counters are available.
 - A later candidate measured 128 ns faster against a noise threshold of 140 ns,
   so it did not land. Counting showed 664 fewer instructions per tick (12%),
   while the same build counted twice differed by 0.04%. The expected saving was
-  about 112 ns: the effect was real and the rule was wrong. Judged on the
+  about 112 ns under a constant-IPC assumption. Judged on the
   interval of 32 fresh pairs it landed, at 133 +/- 18 ns.

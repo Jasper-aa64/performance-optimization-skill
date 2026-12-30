@@ -9,11 +9,11 @@ import unittest
 SCRIPT = Path(__file__).with_name("render_convergence_chart.py")
 
 ROWS = [
-    ("iter", "runtime_s", "label", "status", "lost", "unknown_pushes"),
-    ("0", "72", "baseline", "PASS", "0", "0"),
-    ("1", "66", "reuse bar template", "PASS", "0", "0"),
-    ("2", "61", "lost pushes", "WARN_LOST_PUSH", "3", "0"),
-    ("3", "60", "cache output strings", "PASS", "0", "0"),
+    ("iter", "runtime_s", "label", "status", "series"),
+    ("0", "72", "baseline", "PASS", "main"),
+    ("1", "66", "reuse buffer", "PASS", "main"),
+    ("2", "61", "failed candidate", "FAIL", "main"),
+    ("3", "60", "cache result", "PASS", "study"),
 ]
 
 
@@ -49,11 +49,45 @@ class RenderTests(unittest.TestCase):
         self.assertIn(">72s<", svg)
 
     def test_safe_only_drops_unsafe_rows(self):
+        self.tsv.write_text(
+            "iter\truntime_s\tlabel\tstatus\tlost\tunknown_pushes\n"
+            "0\t72\tbaseline\tPASS\t0\t0\n1\t66\tfirst\tPASS\t1\t0\n"
+            "2\t61\tsecond\tPASS\t0\t1\n3\t60\tthird\tFAIL\t0\t0\n",
+            encoding="utf-8",
+        )
         result, out = self.render("--safe-only")
         self.assertEqual(result.returncode, 0, result.stderr)
         svg = out.read_text(encoding="utf-8")
-        self.assertEqual(svg.count("<circle"), 3)
-        self.assertNotIn("lost pushes", svg)
+        self.assertEqual(svg.count("<circle"), 1)
+        self.assertIn("baseline", svg)
+
+    def test_generic_filters_intersect(self):
+        result, out = self.render("--filter", "series=main", "--filter", "status=PASS")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        svg = out.read_text(encoding="utf-8")
+        self.assertEqual(svg.count("<circle"), 2)
+        self.assertIn("reuse buffer", svg)
+        self.assertNotIn("failed candidate", svg)
+
+    def test_defaults_make_no_claim(self):
+        result, out = self.render()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        svg = out.read_text(encoding="utf-8")
+        self.assertIn(">Iteration<", svg)
+        self.assertNotIn("passed", svg)
+        self.assertNotIn("#9aa7b8", svg)
+
+    def test_metadata_is_explicit_and_escaped(self):
+        result, out = self.render("--x-title", "Step", "--footer", "A & B")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        svg = out.read_text(encoding="utf-8")
+        self.assertIn(">Step<", svg)
+        self.assertIn(">A &amp; B<", svg)
+
+    def test_missing_column_does_not_match_empty_filter(self):
+        result, out = self.render("--filter", "missing=")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(out.exists())
 
     def test_no_rows_fails_without_output(self):
         result, out = self.render("--filter", "status=NONE")

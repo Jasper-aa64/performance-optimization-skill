@@ -6,7 +6,7 @@
 //   ctl random N    a branch on a random bit: about 0.5 mispredictions
 //   ctl chase K N   N dependent loads over K KiB in random order, one per cache line
 //
-// Build: g++ -O2 -static ctl.cpp -o ctl.exe
+// x86-64, GCC-style inline assembly (AT&T syntax). Example with MinGW-w64: g++ -O2 -static ctl.cpp -o ctl.exe
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
@@ -16,6 +16,7 @@
 #include <random>
 #include <vector>
 
+// The chase assumes a 64-byte cache line. Check the target before use.
 struct alignas(64) Line {
     Line* next;
 };

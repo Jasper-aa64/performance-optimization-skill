@@ -4,7 +4,8 @@
 //   pmc count  SRC[,SRC...] -- prog args        totals per thread
 //   pmc sample SRC INTERVAL OUT -- prog args    instruction address every INTERVAL events
 //
-// Build: g++ -O2 -municode -static pmc.cpp -o pmc.exe -ladvapi32
+// Example for MinGW-w64 g++ with compatible Windows ETW headers and libraries:
+// g++ -O2 -municode -static pmc.cpp -o pmc.exe -ladvapi32
 // Source names are the ones `wpr -pmcsources` lists. Check each against a known
 // answer before using it: see references/windows-machine.md.
 #define _WIN32_WINNT 0x0A00

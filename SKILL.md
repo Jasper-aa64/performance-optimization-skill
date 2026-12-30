@@ -1,20 +1,21 @@
 ---
 name: perf-hone
-description: Diagnose code-performance bottlenecks, develop bounded optimization patches, or evaluate existing patches using the project's performance harness and reproducible evidence. Use for agent-managed performance optimization (one candidate, or a continuous line that keeps landing confirmed patches under one opening authorization), profiling-guided C/C++ work, performance-patch evaluation, and the final convergence chart of an optimization line; not general refactoring, financial trading advice, or training a new statistical judge.
+description: Diagnose performance bottlenecks, optimize source or build configuration, evaluate patches and chart confirmed gains across languages and workloads. Use for profiling, bounded experiments or continuous optimization with reproducible evidence and fresh confirmation.
 ---
 
-# PerfHone 0.0 (`perf-hone`)
+# PerfHone 0.1 (`perf-hone`)
 
-Guide the agent; reuse the harness. This skill does not implement a statistical
-judge, certify a universal error bound, or grant permission to publish changes.
+Start with the project's harness and the rules here. The bundled guides are
+self-contained. Consult the [literature](references/literature.md) for sources.
+The project supplies its evaluator. This skill grants no publishing authority.
 
 ## Choose the requested scope
 
 | Request | Work permitted within the request |
 |---|---|
 | Diagnose / explain a bottleneck | Read source and existing evidence; explain hypotheses. Do not edit target code or launch builds/profiling unless that execution is in scope. |
-| Optimize | Establish a bounded experiment, then generate and evaluate a scoped patch. Confirm the patch-generating model before generation. |
-| Optimize continuously | One line under one opening authorization: each confirmed candidate lands and becomes the baseline for the next, until a stop rule written in advance fires. See *Run a continuous line*. |
+| Optimize | Establish a bounded experiment, then generate and evaluate a scoped change under the applicable authorization. |
+| Optimize continuously | Explore within one opening authorization. Advance a single baseline only after confirmation and verification. Stop under the agreed rules. |
 | Evaluate an existing patch | Preserve patch identity; use existing evidence or the authorized measurement plan. Do not generate a replacement patch. |
 
 For ambiguous "make it faster" requests, start with read-only discovery and a
@@ -27,8 +28,8 @@ authorized bounded run.
 - **Core (default).** Verify correctness, screen, confirm on fresh pairs and
   check guards. End a continuous line with a fresh aggregate comparison of
   `v0` against `v_final`.
-- **Paper/Audit (opt-in).** Freeze skill and blog exports, randomize
-  code layouts across builds of both arms and account for multiple tests
+- **Paper/Audit (opt-in).** Freeze the dependencies actually used, randomize
+  code layouts where applicable across both arms and account for multiple tests
   across the line. Interleave `v0..vk` for attribution and
   [convergence charts](references/convergence.md).
 - **[Low-Latency](references/low-latency.md) (opt-in).** Add the relevant
@@ -46,35 +47,25 @@ ruled out. Read-only diagnosis can propose hypotheses without launching tools.
 | L0 Measurement validity | Verify the timed boundary, reset, arm identity, A/A noise, sensitivity, output parity and workload distance. Fix invalid measurements first. |
 | L1 Architecture, OS and I/O | Compare stage wall and CPU time. Look for redundant work, blocking, syscalls, kernel networking and scheduling jitter. |
 | L2 Concurrency and cross-core | Check scaling, lock waits, queue depth, false sharing and cross-core handoff costs. |
-| L3 Single-core on-CPU | Use Roofline for streaming throughput and bandwidth limits. On bare-metal Linux with supported counters, use Top-Down Microarchitecture Analysis (TMA) for control flow and latency. The two methods complement each other. Without a PMU, use [C/D probes](references/floors.md) on demand. |
+| L3 On-CPU | Use Roofline for throughput and bandwidth limits. Use Top-Down Microarchitecture Analysis (TMA) when the CPU, PMU and profiler support it. Try [C/D probes](references/floors.md) only for separable compute and memory paths. |
 
 Missing counters are unknown. An on-CPU sample can include memory stalls.
 Use project traces, counters or service statistics where appropriate.
 
 ### Where to read next
 
-Blog paths are relative to the local clone of
-https://github.com/Jasper-aa64/Jasper-aa64.github.io. Both languages share
-`{#id}` anchors. See `content/posts/low-latency-perf-profiling.md` for perf
-and `content/ref/bottlenecks.md` for the bottleneck reference.
-
-| In hand | Read next |
+| Observation | Next check |
 |---|---|
-| perf chosen, nothing measured yet | perf special `{#commands}`, `{#before}`; probe counters first (`{#demo-probe}`): `<not supported>` or 0 means unavailable, so sample with `cpu-clock` and use annotate (`{#events}`) |
-| Report shows bare addresses | `{#symbols}`: stripped binary, or a path under `/tmp/perf-` that perf before 6.11 reads as a JIT map |
-| perf stat output | `{#stat-ratios}` |
-| perf report output | `{#report-lines}`; annotate any function with >= 20% of samples, then `{#annotate-scan}` (samples often land one instruction after the slow one) |
-| The development host is a virtual machine, or the counter probe failed | [working on a virtual machine](references/virtual-machine.md): which counters to distrust, and how sampled time, callgrind instruction counts and `strace` together replace IPC and miss rates |
-| One machine can count but not time, or time but not count | [splitting the work across machines](references/splitting-machines.md): which machine takes which job, and the checks before a small difference counts |
-| No hardware counters, and loads dominate annotate or the time may be waiting for memory | [the two floors](references/floors.md), in place of the IPC and miss-rate readings that `{#stat-ratios}` and annotate check 6 ask for |
-| Threads contend, or throughput stops scaling with cores | `{#c2c}`, `{#scaling}` |
-| A profile or source signal | `grep -rH "^signal:" --include="*.md" --exclude="*.zh.md" <blog-root>/content/bottlenecks` (one line per card; rendered as `{#lookup}`), then read only the matching card `content/bottlenecks/<id>.md`; if none matches, propose an evidence-backed hypothesis directly (`card=none`) |
-| Writing new code | bottleneck reference `{#new-code}`, `{#isa-dispatch}` |
-| A long fix such as SIMD widening | the card's `source:` file, plus its `-impl.md` sibling if any, in intel/intel-performance-skills at commit 3e33aec |
-| Why a bottleneck costs time | the posts the card links to |
+| Unclear time attribution | Align stacks, symbols, clocks and denominator with the timed region. Separate waits from on-CPU samples. |
+| Suspect counters or virtualized host | [Probe support](references/virtual-machine.md) with known work before interpreting zeros. Check event definitions and multiplexing. |
+| Different host capabilities | [Assign tasks by capability](references/splitting-machines.md) and compare under matched conditions. For ETW see [Windows](references/windows-machine.md). |
+| Weak scaling | Vary concurrency under controlled load. Trace waits and transfers against thread placement. |
+| Hot code or a suspicious change | Inspect callers, invariants and [profiles](references/evidence.md#profiling-and-local-screens). Verify generated code where relevant. |
+| Instruction fetch pressure | Test the [layout hypothesis](references/decision-rule.md#code-layout-frontend) against competing explanations. |
 
-Cards suggest fixes. Every candidate, including one with `card=none`, needs
-the same evidence, correctness checks and fresh confirmation.
+Optional project cards, blogs and vendor manuals can suggest fixes.
+Record their revisions when used. A direct hypothesis backed by evidence
+is sufficient. Apply the same correctness and confirmation rules either way.
 
 ## Discover before invoking
 
@@ -84,7 +75,7 @@ locks, evidence schema and verdict labels. Inspect unfamiliar commands first.
 Even `--help` or `--dry-run` can write files.
 
 Without an adapter, execution requires an authorized frozen baseline package
-(target build, workload, metric with units and correctness gate), host and
+(target build, workload, metric with units and correctness gate), resources and
 budget. Establish pairing, reset and calibration locally. Otherwise limit
 work to read-only diagnosis. Never import another project's thresholds.
 
@@ -92,69 +83,85 @@ work to read-only diagnosis. Never import another project's thresholds.
 
 Accept a new measurement entry before using its numbers.
 
-- Verify reproducible reset. Require randomized paired A/A intervals to
-  contain zero and detect a known slowdown at the declared resolution.
-  Preserve raw samples, arm identities and units.
-- Verify each arm's actual flags and build configuration against build records.
-- Check every contracted output in order, intermediate extrema and dropped
-  updates against the oracle. Compare the full final-state hash after the timer
-  stops across the checked run and every timed arm. Transient errors can cancel
-  before that hash. Exercise them separately and record any remaining gaps.
-- Prove the oracle catches representative faults. Use the
-  [change-triggered checks](references/decision-rule.md#which-check-runs-when)
-  at opening, before landing and at final acceptance.
+- Verify reset and arm identity. Under the selected design, require A/A
+  intervals to cover the null and a deliberate slowdown to be detected at
+  the declared resolution. Preserve raw observations and units.
+- Verify each [artifact manifest](references/evidence.md#artifact-identity)
+  against what actually ran. Group identical content, retaining every cost.
+- Choose an oracle for observable behavior and prove it detects representative
+  faults. Check the timed path too, outside the timer where possible.
+
+### Route correctness checks
+
+Combine [checks by risk](references/decision-rule.md#correctness-routing).
+
+- [State machines](references/decision-rule.md#stateful-validation) need
+  differential fuzzing, linked event floors, intermediate behavior and anchors.
+- [LLVM](references/decision-rule.md#llvm-validation) supports Alive2 for
+  bounded IR refinement and Mull for C/C++ Clang/LLVM diff mutation.
+  Mutation build or framework failures and timeouts are `INFRA`.
+- Use property tests and applicable Miri checks for Rust, stress and race
+  detection for concurrency, error bounds and special values for numerics.
+- Follow the [check schedule](references/decision-rule.md#which-check-runs-when)
+  through opening, timing, landing and final acceptance.
 
 ## Establish the experiment contract
 
 Before any new build, benchmark or profiling run, record the target revision and
 workspace changes, workload/fixture identity, metric and units, allowed changes,
-correctness checks, evaluator version/policy source, execution host, result path,
+correctness checks, evaluator version/policy source, host set, result path,
 candidate/run/time limits and stop conditions. Include warmup, reference runs,
 replication, failures and retries in the budget; distinguish pairs from arm runs.
-Use an agreed budget, not a copied historical 30-minute or 0.5% default.
+Reserve final measurement capacity before exploration.
 
 Also record, before the first run:
 
-- Build configuration: compiler and version, optimization level and every
-  flag, build type, LTO/PGO, sanitizers. It matches the build that runs in
-  production, or a target the user names. When nobody knows how production is
-  built, ask or record the gap; never take the repository's default as the
-  answer. A debug, unoptimized or sanitizer build measures nothing: its runs
-  count for correctness only.
-- Workload distance: how the fixture differs from the production workload -
-  data shape and mix, rates and bursts, concurrency, cache and page state,
-  connection and failure behavior. A synthetic fixture is fine for screening;
-  the differences decide what the real-workload check before landing must
-  cover. State the distance separately for each major cost of the program; a
-  fixture can be closer to production on one dimension and further on another,
-  so do not call it 'closer' overall.
-- Host state: CPU model, frequency policy and turbo, pinning and isolated
-  cores, other load and how it is kept out (a lock, a quiet window), huge
-  pages, NUMA placement, warmup. Record what was observed, not what was
-  intended. A setting changed for the run is restored afterwards, and both
-  values are written down.
-- Guard metrics: what must not get worse while the target metric improves -
-  resident and peak memory, startup or ready time, CPU used by other threads
-  and processes, throughput, the other tail of the distribution - each with a
-  tolerance. A guard without a tolerance is reported, not judged. Peak RSS is
-  reported by default rather than hardcoded as an automatic pass/fail gate;
-  only set a hard memory ceiling when the project explicitly needs one
-  (otherwise 1-2 OS pages of allocator jitter can falsely reject real speedups,
-  see [guard tolerances](references/decision-rule.md#what-to-use-instead)).
+- Target configuration and actual toolchain, flags, runtime, dependencies,
+  optimization profiles and instrumentation. Distinguish diagnostic builds
+  from the named performance target. Document any gap to deployment.
+- Workload distance by cost component. Include shape, rates, concurrency,
+  cache state, startup and failure paths where relevant. Plan representative
+  checks to cover the gaps left by synthetic screening.
+- Observed resource conditions. Record host or replica set, load, isolation,
+  placement, frequency policy and warmup as applicable. Log and restore
+  temporary settings.
+- Guard metrics and tolerances. Choose relevant capacity, memory, latency,
+  throughput or resource costs. Undeclared tolerances imply reporting only.
+  Honor hard limits separately from statistical guards.
 
 Missing metric targets need not block read-only diagnosis. They do block claims
 that an unspecified target was met. Missing executables, occupied locks or broken
 recordkeeping block affected execution; never invent a repaired historical ledger.
 
-For a new AI patch, obtain explicit user confirmation of model and reasoning
-effort for this batch. Reconfirm on a new batch or model change; in a continuous
-line the opening authorization is that confirmation for every candidate, and
-only a change of model, effort or backend needs a new one. Check the actual
-backend invocation matches that confirmation; metadata alone is insufficient.
-Do not silently fall back to a different model/provider. If unsupported, stop
-generation and offer the supported options without choosing for the user.
-Ordinary build/timing commands and evaluation of a supplied patch do not require
-choosing a generating model. Record any unavailable historical provenance honestly.
+Follow user and project authorization for patch generation. Verify the actual
+backend against any restrictions. Record provenance and unknowns. If a
+required configuration is unavailable, pause affected generation and disclose
+the gap. Never switch outside the authorization.
+
+## Choose the search strategy
+
+Use the [search guide](references/continuous-line.md#search-strategy).
+
+- Try Beam for several plausible directions and cheap predictive screens.
+  Explore serially or with isolated resources. Keep one landed chain.
+- Prefer a single chain when confirmation is expensive without a useful
+  proxy or gains approach resolution. Use a [two-step candidate](references/continuous-line.md#two-step-candidates)
+  for a necessary prep and dependent edit. Accept the combination atomically.
+- Record [branch lineage](references/continuous-line.md#branch-pool) and
+  [shared failure evidence](references/continuous-line.md#shared-failure-memory).
+  Fusion gets a new ID, checks, screen and independent confirmation.
+
+## Separate source and build gains
+
+Use the [two-phase plan](references/decision-rule.md#build-and-layout-optimization)
+and collect [layout evidence](references/evidence.md#layout-evidence).
+
+- Phase A measures source logic with a frozen build, `S0+B0 -> S1+B0`.
+- Phase B freezes accepted logic, `S1+B0 -> S1+B1`. Where supported try
+  hot/cold separation, alignment, PGO, then BOLT or Propeller.
+  `-falign-*` controls local alignment only. PGO can change inlining and
+  vectorization alongside layout. Separate training and acceptance inputs.
+- Independently remeasure `S0+B0 -> S1+B1` for total end-to-end gain.
 
 ## Diagnose, patch and measure
 
@@ -165,14 +172,29 @@ and the maximum saving from removing it. Refresh that evidence after landing.
 
 Keep one reviewable hypothesis per candidate. Account for rare paths and work
 moved outside the timer. Keep workload, oracle, metric boundary and gate fixed.
+Log [pre-existing baseline defects](references/evidence.md#baseline-defects) separately.
 Run build, tests and output checks before timing. After confirmation, require
-[risk-based sanitizers and mutations](references/decision-rule.md#which-check-runs-when)
+[risk-based checks](references/decision-rule.md#which-check-runs-when)
 on the exact tree before landing. Concurrent changes require concurrency checks
 in every mode.
 
-Preserve raw samples, artifacts, deviations and invalid attempts. Verify arm
-identity from the execution plan. Never discard inconvenient samples or mix
-instrumented profiling runs into promotion timing.
+Preserve all raw samples, artifacts, deviations and invalid attempts. Verify
+arm identity against the execution plan. Use
+[local probes](references/evidence.md#profiling-and-local-screens) only to
+diagnose and rank. Confirm on the complete target without diagnostic probes.
+
+### Choose a pairing strategy
+
+Freeze the [design](references/decision-rule.md#pairing-strategy) before data collection.
+
+- Use randomized serial AB/BA for isolated or contention-sensitive work.
+  Configure [HOST_NOISY](references/decision-rule.md#host-noise) triggers
+  and same-baseline diagnostics before scoring.
+- On shared hosts evaluate Duet [B4] for common jitter. Check interference,
+  synchronization and sensitivity. For services consider blocked replicas.
+- TUNA-style [B5] stability feedback can guide screening. Preserve all raw
+  data. Keep the declared formal confirmation procedure unchanged.
+  See [noise literature](references/literature.md#noise-and-sequential).
 
 ## Screen candidates, confirm separately
 
@@ -181,10 +203,10 @@ budgets in the contract. Count all variants and iterations. Confirm at most
 one variant per hypothesis, the best screened. Use only fresh confirmation
 data for the verdict and reported gain.
 
-Follow the [decision rule](references/decision-rule.md) for randomized paired
-intervals, multiplicity and A/A-calibrated sample sizes. Freeze Fast/Fine
-selection rules before screening and the chosen tier before confirmation.
-Never extend a near miss or switch tiers for a second chance.
+Use the [decision rule](references/decision-rule.md) for selection, multiplicity
+and A/A calibration. Freeze fixed sample sizes and any Fast/Fine selection
+rule before screening. Lock the tier before confirmation. Never extend a
+near miss or switch tiers for a second chance.
 
 Size guards independently. Report every guard. An interval wholly beyond
 tolerance on the worse side blocks landing unless the user explicitly accepts
@@ -195,25 +217,27 @@ fresh evidence. For test-only edits see [timing reuse](references/continuous-lin
 
 ## Run a continuous line
 
-Open a [continuous line](references/continuous-line.md) only under explicit
-authorization fixing model, effort, scope, budget, candidate cap, gates,
-stop rules and final measurement reserve. If the harness cannot use a landed
-version as baseline, report the gap and limit the run to ordinary optimization.
+Open a [continuous line](references/continuous-line.md) under authorization
+covering scope, generation policy, budget, caps, gates and stops. Reserve
+final measurement. Check that the runner can advance its baseline.
 
-1. Accept the measurement entry. Use [C/D probes](references/floors.md)
-   only when the diagnosis or a valid floor-based stop needs them.
-2. Gather current evidence. Screen and confirm against the latest landed
-   version. A landing invalidates pending comparisons against its predecessor.
-3. After all checks pass, land the exact candidate as the new baseline.
-   Record every outcome. A failed implementation only closes a direction
-   if measurements isolate an unavoidable cost of that direction.
-4. Continue in the same session until a contracted stop fires. The runner
-   verifies identities, enforces stage order, locking and budget, persists
-   state and evidence, and rejects incomplete or stale records. Reload state
-   automatically after compaction or interruption.
-5. Run full uncached correctness checks and the
-   [reserved final comparison](references/continuous-line.md#ending).
+1. Accept the measurement entry. Refresh evidence after each landing.
+2. Explore from eligible parents. Screen and formally confirm the complete
+   selected change against the current landing on separate data.
+3. Advance only the exact verified candidate. Invalidate old comparisons.
+   Record failures at the narrowest supported scope.
+4. Resume across sessions only after reconciling state, ledger, actual
+   artifacts, leases and budget. Stop on inconsistency.
+5. Run uncached final checks and the [reserved comparison](references/continuous-line.md#ending).
    Only a full-chain re-measure supports a convergence chart.
+
+### Helper scripts
+
+- [line_state.py](scripts/line_state.py) persists snapshots and ledger events.
+- [decision_check.py](scripts/decision_check.py) validates transitions,
+  lineage, costs, identities, noise, coverage and mutation outcomes.
+- [render_convergence_chart.py](scripts/render_convergence_chart.py)
+  renders supplied TSV points. The project runs experiments and judges gains.
 
 ## Interpret and stop
 
@@ -233,11 +257,10 @@ scope of the result. Per-candidate intervals give no line-wide guarantee.
 
 ## Before landing, and after
 
-Before asking to push or merge:
+Before handoff or an authorized merge:
 
-1. Run full uncached correctness, sanitizer and mutation suites on a clean
-   export of exactly the commit to be pushed, built with the contract's build
-   configuration.
+1. Run the complete applicable correctness suite uncached on a clean export
+   of the exact target tree, including required risk checks.
 2. Re-check on the real or most representative workload the contract names:
    at least that outputs match the base version, and the target and guard
    metrics where that workload allows timing. Cover the differences listed
@@ -255,8 +278,7 @@ with its own measurement.
 
 ## Hand off in plain language
 
-Report briefly in the user's language: what changed or was diagnosed; what evidence
-supports it; what remains unknown; measured cost; next authorized action. Link the
-patch and evidence using real absolute paths. Separate local commit, remote push
-and PR status. Give a useful intermediate result without calling a plateau
-"convergence" or a fixture test "live performance validation".
+Use the user's language. State the change, evidence, cost, limitations and
+next authorized action. Link real artifacts by repository path, URI or CI
+link. Separate local commit, remote push and PR status. Limit performance
+claims to the tested workload, builds and environment.
